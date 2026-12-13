@@ -12,6 +12,13 @@ alter table if exists public.notes enable row level security;
 revoke all on table public.translate_projects from anon, authenticated;
 revoke all on table public.video_annotations from anon, authenticated;
 revoke all on table public.timestamped_notes from anon, authenticated;
-revoke all on table public.projects from anon, authenticated;
-revoke all on table public.annotations from anon, authenticated;
-revoke all on table public.notes from anon, authenticated;
+do $$
+declare
+  legacy_table text;
+begin
+  foreach legacy_table in array array['projects', 'annotations', 'notes'] loop
+    if to_regclass('public.' || legacy_table) is not null then
+      execute format('revoke all on table public.%I from anon, authenticated', legacy_table);
+    end if;
+  end loop;
+end $$;

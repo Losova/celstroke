@@ -2,6 +2,8 @@ const { app, BrowserWindow, dialog, shell } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
+const { pathToFileURL } = require('node:url');
+
 const DESKTOP_PORT = 37817;
 
 function getEnvTemplate() {
@@ -72,6 +74,18 @@ function createWindow(serverUrl) {
     width: 1440
   });
 
+  const origin = new URL(serverUrl).origin;
+  window.webContents.on('will-navigate', (event, url) => {
+    if (new URL(url).origin !== origin) event.preventDefault();
+  });
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (new URL(url).origin === origin) {
+      return { action: 'allow', overrideBrowserWindowOptions: {
+        webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+      } };
+    }
+    return { action: 'deny' };
+  });
   window.once('ready-to-show', () => window.show());
   window.loadURL(serverUrl);
 
@@ -83,7 +97,7 @@ async function startDesktopApp() {
 
   try {
     const serverModulePath = path.join(app.getAppPath(), 'server/src/index.js');
-    const { startServer } = await import(`file://${serverModulePath}`);
+    const { startServer } = await import(pathToFileURL(serverModulePath).href);
 
     await startServer();
     createWindow(serverUrl);

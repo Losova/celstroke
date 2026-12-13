@@ -11,7 +11,7 @@ Celstroke is a React + Express review app for animation teams. Animators can upl
 - Fabric.js for the annotation overlay
 - Tailwind CSS for the dark review UI
 - OpenAI GPT-4o for AI note translation
-- Stripe Checkout for the `$18/month` Studio subscription
+- Stripe Checkout preview using test keys only
 - jsPDF for client-side report export
 
 ## Environment For Hosted Mode
@@ -24,6 +24,7 @@ web app or production cloud mode, copy `.env.example` to `.env` and fill in:
 - `SUPABASE_SECRET_KEY`
 - `OPENAI_API_KEY`
 - `APP_BASE_URL`
+- `CELSTROKE_UPLOAD_PASSWORD`
 - `MONTHLY_PRICE_USD`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_PRICE_ID`
@@ -31,19 +32,20 @@ web app or production cloud mode, copy `.env.example` to `.env` and fill in:
 
 OpenAI calls are server-side only. Do not expose an OpenAI key with a `VITE_` prefix.
 
-Create a recurring Stripe Price for `$18/month`, then set `STRIPE_PRICE_ID` to
-that Price ID. The app uses Stripe Checkout Sessions in subscription mode.
+Use Node 24. For hosted deployments, set `STORAGE_MODE=supabase`, set `APP_BASE_URL` to the exact HTTPS origin, and set `CELSTROKE_UPLOAD_PASSWORD` to an independent random ASCII password of at least 16 characters. Store it in the server secret manager and share it only with trusted uploaders. Never use a provider key as this password. Uploads remain closed without it. Local loopback mode needs no password.
 
-The client no longer needs the Supabase browser SDK for playback. The server resolves and returns the public video URL directly.
+New video buckets are private. Before deploying over an existing installation, confirm that playback works through the signing route, then make the existing `translate-videos` bucket private and review its access policies. The code does not change existing bucket permissions. Old direct public URLs may remain accessible until storage and cache settings are addressed. Review links are bearer links. A guest decision does not verify identity. Save owner links securely. They are no longer recovered from browser storage.
+
+Checkout accepts Stripe test keys only. Live subscriptions require account provisioning, verified payment fulfillment, clear recurring terms and a cancellation flow. See [deployment review](SECURITY.md).
 
 ## Database Setup For Hosted Mode
 
 Run these SQL files in the Supabase SQL editor:
 
-1. [supabase/translate_projects.sql](/Users/abiolabatiste/Documents/New%20project/supabase/translate_projects.sql)
-2. [supabase/video_annotations.sql](/Users/abiolabatiste/Documents/New%20project/supabase/video_annotations.sql)
-3. [supabase/timestamped_notes.sql](/Users/abiolabatiste/Documents/New%20project/supabase/timestamped_notes.sql)
-4. [supabase/saas_foundation.sql](/Users/abiolabatiste/Documents/New%20project/supabase/saas_foundation.sql)
+1. [supabase/translate_projects.sql](supabase/translate_projects.sql)
+2. [supabase/video_annotations.sql](supabase/video_annotations.sql)
+3. [supabase/timestamped_notes.sql](supabase/timestamped_notes.sql)
+4. [supabase/saas_foundation.sql](supabase/saas_foundation.sql)
 
 The SaaS foundation adds workspace, client, subscription, project version,
 approval status, invite, task, and activity tables. Run it before using the new
@@ -51,11 +53,13 @@ client portal metadata fields in production.
 
 ## Development
 
-Install dependencies:
+Use Node 24 and install dependencies:
 
 ```bash
-npm install
+npm ci
 ```
+
+For Vite development set `APP_BASE_URL=http://localhost:5173` so generated review links use the development frontend. For a standalone local build use `http://localhost:3001`.
 
 Start the app:
 
@@ -70,7 +74,7 @@ npm run dev
 
 - Upload an MP4 and create a named project with a shareable review URL
 - Generate a separate animator owner workspace URL for report export, AI translation, and annotation cleanup
-- Start a `$18/month` Studio subscription through Stripe Checkout
+- Preview Stripe Checkout in test mode
 - Store client names, client emails, brand names, accent colors, review deadlines, approval statuses, and version labels
 - Mark reviews as changes requested, approved, or final delivered
 - Load a clean viewer page with Supabase-backed playback
@@ -143,6 +147,7 @@ then the Express server serves that frontend and the API from the same URL.
 - `SUPABASE_SECRET_KEY`
 - `OPENAI_API_KEY`
 - `APP_BASE_URL`
+- `CELSTROKE_UPLOAD_PASSWORD`
 
 Set `APP_BASE_URL` to the final Render URL, for example:
 
@@ -153,7 +158,7 @@ https://your-service.onrender.com
 Render settings if you create the service manually instead of using Blueprint:
 
 ```bash
-Build Command: npm install && npm run build
+Build Command: npm ci --include=dev && npm run build
 Start Command: npm run start
 Health Check Path: /api/config
 ```

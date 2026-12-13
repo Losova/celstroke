@@ -9,6 +9,7 @@ import {
 } from './app.js';
 
 const runtimeConfig = {
+  appBaseUrl: 'http://localhost:3001',
   bucketName: 'translate-videos',
   supabaseUrl: 'https://example.supabase.co'
 };
@@ -44,7 +45,7 @@ test('buildProjectResponse adds a share URL without mutating core project fields
   assert.equal(response.ownerToken, undefined);
   assert.equal(
     response.playbackUrl,
-    'https://example.supabase.co/storage/v1/object/public/translate-videos/videos/shot-010.mp4'
+    'http://localhost:3001/media/videos/shot-010.mp4'
   );
   assert.equal(
     response.shareUrl,
@@ -53,31 +54,20 @@ test('buildProjectResponse adds a share URL without mutating core project fields
 });
 
 test('buildOwnerUrl creates an animator workspace URL with the owner token', () => {
-  const request = {
-    get(header) {
-      if (header === 'host') {
-        return 'localhost:3001';
-      }
-
-      return undefined;
-    },
-    protocol: 'http'
-  };
-
   assert.equal(
     buildOwnerUrl(
-      request,
       '11111111-1111-4111-8111-111111111111',
-      'owner-token'
+      'owner-token',
+      runtimeConfig
     ),
-    'http://localhost:3001/o/11111111-1111-4111-8111-111111111111/owner-token'
+    'http://localhost:3001/o/11111111-1111-4111-8111-111111111111#owner-token'
   );
 });
 
-test('buildPlaybackUrl creates a public storage URL for the playback asset', () => {
+test('buildPlaybackUrl creates an app playback URL for the playback asset', () => {
   assert.equal(
     buildPlaybackUrl('videos/review clip.mp4', runtimeConfig),
-    'https://example.supabase.co/storage/v1/object/public/translate-videos/videos/review%20clip.mp4'
+    'http://localhost:3001/media/videos/review%20clip.mp4'
   );
 });
 

@@ -117,7 +117,7 @@ export default function App() {
             }
           />
           <Route
-            path="/o/:shareId/:ownerToken"
+            path="/o/:shareId/:ownerToken?"
             element={
               <ViewerPage
                 config={config}

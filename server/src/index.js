@@ -18,7 +18,7 @@ export async function startServer() {
     .catch(() => false);
 
   if (hasBuiltClient) {
-    app.use(express.static(config.clientDistDirectory));
+    app.use(express.static(config.clientDistDirectory, { cacheControl: false }));
     app.get(/^\/(?!api).*/, (_request, response) => {
       response.sendFile(builtIndexPath);
     });

@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20 <25",
+    "node": ">=22.12 <25",
     "npm": ">=10"
   },
   "scripts": {
@@ -19,7 +19,7 @@
     "express": "^5.1.0",
     "express-rate-limit": "^8.3.2",
     "helmet": "^8.1.0",
-    "multer": "^1.4.5-lts.2",
+    "multer": "^2.5.0",
     "stripe": "^22.1.0"
   },
   "devDependencies": {

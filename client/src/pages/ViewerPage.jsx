@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import AppShell from '../components/AppShell.jsx';
 import {
   fetchAnnotations,
@@ -46,13 +46,15 @@ function formatDeadline(value) {
 }
 
 export default function ViewerPage({ config, configError, configLoading }) {
-  const { ownerToken: ownerTokenParam = '', shareId } = useParams();
+  const { ownerToken: legacyToken, shareId } = useParams();
+  const { pathname, hash } = useLocation();
+  const ownerTokenParam = pathname.startsWith('/o/') ? (legacyToken || hash.slice(1)) : '';
   const [projectTitle, setProjectTitle] = useState('Shared animation review');
   const [project, setProject] = useState(null);
   const [videoUrl, setVideoUrl] = useState('');
   const [shareUrl, setShareUrl] = useState('');
   const [ownerToken, setOwnerToken] = useState(ownerTokenParam);
-  const [isOwner, setIsOwner] = useState(Boolean(ownerTokenParam));
+  const [isOwner, setIsOwner] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [statusSaving, setStatusSaving] = useState('');
   const [loading, setLoading] = useState(true);
@@ -76,13 +78,7 @@ export default function ViewerPage({ config, configError, configLoading }) {
       setError('');
 
       try {
-        const localOwnerToken = ownerTokenParam || (() => {
-          try {
-            return window.localStorage.getItem(`translate:owner-token:${shareId}`) ?? '';
-          } catch {
-            return '';
-          }
-        })();
+        const localOwnerToken = ownerTokenParam;
         const nextProject = await fetchProject(shareId, {
           ownerToken: localOwnerToken
         });
@@ -91,7 +87,7 @@ export default function ViewerPage({ config, configError, configLoading }) {
           return;
         }
 
-        setOwnerToken(localOwnerToken);
+        setOwnerToken(nextProject.isOwner ? localOwnerToken : '');
         setIsOwner(Boolean(nextProject.isOwner));
         setProject(nextProject);
         setVideoUrl(nextProject.playbackUrl);
@@ -180,7 +176,7 @@ export default function ViewerPage({ config, configError, configLoading }) {
       asideLines={[
         `Share ID: ${shareId}`,
         isOwner ? 'Owner token confirmed for animator-only tools.' : 'Client mode keeps report and AI controls locked.',
-        'Paused frames unlock pen, circle, and arrow tools with Supabase-backed timestamps.',
+        'Paused frames unlock pen, circle, and arrow tools with saved timestamps.',
         'Notes remain chronological and clickable for fast creative review.'
       ]}
     >
@@ -216,7 +212,7 @@ export default function ViewerPage({ config, configError, configLoading }) {
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
             <button
               className="inline-flex items-center justify-center rounded-full border border-rose-300/25 bg-rose-300/[0.08] px-4 py-2 text-sm font-medium text-rose-100 transition hover:border-rose-200/40 hover:bg-rose-300/[0.14] disabled:opacity-60"
-              disabled={Boolean(statusSaving)}
+              disabled={loading || Boolean(statusSaving) || (!isOwner && projectStatus === 'final_delivered')}
               onClick={() => handleStatusChange('changes_requested')}
               type="button"
             >
@@ -224,7 +220,7 @@ export default function ViewerPage({ config, configError, configLoading }) {
             </button>
             <button
               className="inline-flex items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-300/[0.08] px-4 py-2 text-sm font-medium text-emerald-100 transition hover:border-emerald-200/40 hover:bg-emerald-300/[0.14] disabled:opacity-60"
-              disabled={Boolean(statusSaving)}
+              disabled={loading || Boolean(statusSaving) || (!isOwner && projectStatus === 'final_delivered')}
               onClick={() => handleStatusChange('approved')}
               type="button"
             >
@@ -234,7 +230,7 @@ export default function ViewerPage({ config, configError, configLoading }) {
               <>
                 <button
                   className="inline-flex items-center justify-center rounded-full border border-amber-300/25 bg-amber-300/[0.08] px-4 py-2 text-sm font-medium text-amber-100 transition hover:border-amber-200/40 hover:bg-amber-300/[0.14] disabled:opacity-60"
-                  disabled={Boolean(statusSaving)}
+                  disabled={loading || Boolean(statusSaving) || (!isOwner && projectStatus === 'final_delivered')}
                   onClick={() => handleStatusChange('final_delivered')}
                   type="button"
                 >
@@ -259,6 +255,12 @@ export default function ViewerPage({ config, configError, configLoading }) {
           </div>
         </div>
 
+        <p className="text-sm text-stone-300">
+          Anyone with this review link can read notes and mark a decision. Avoid confidential details.
+          {config?.remoteTranslation
+            ? ' The owner can send a note to OpenAI for translation.'
+            : ' Translation, when available, runs locally on the server.'}
+        </p>
         {loading ? (
           <div className="flex flex-1 items-center justify-center rounded-[1.75rem] border border-white/10 bg-black/20 px-6 py-24 text-center">
             <div>

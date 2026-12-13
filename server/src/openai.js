@@ -76,12 +76,14 @@ export function translateNoteOffline({ noteText }) {
 export async function translateNoteWithOpenAI({ apiKey, noteText }) {
   const response = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
+    signal: AbortSignal.timeout(30000),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json'
     },
     body: JSON.stringify({
       model: 'gpt-4o',
+      store: false,
       instructions: TRANSLATION_SYSTEM_PROMPT,
       input: [
         {

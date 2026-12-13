@@ -52,15 +52,22 @@ async function writeDatabase(database) {
   const databasePath = getDatabasePath();
   const temporaryPath = `${databasePath}.${crypto.randomUUID()}.tmp`;
 
-  await writeFile(temporaryPath, `${JSON.stringify(database, null, 2)}\n`, 'utf8');
+  await writeFile(temporaryPath, `${JSON.stringify(database, null, 2)}\n`, { mode: 0o600 });
   await rename(temporaryPath, databasePath);
 }
 
-async function updateDatabase(mutator) {
-  const database = await readDatabase();
-  const result = mutator(database);
-  await writeDatabase(database);
-  return result;
+// Serialize whole read/modify/write operations within the desktop process.
+let pendingWrite = Promise.resolve();
+
+function updateDatabase(mutator) {
+  const operation = pendingWrite.then(async () => {
+    const database = await readDatabase();
+    const result = mutator(database);
+    await writeDatabase(database);
+    return result;
+  });
+  pendingWrite = operation.catch(() => {});
+  return operation;
 }
 
 function nowIso() {

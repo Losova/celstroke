@@ -8,6 +8,11 @@ submission/
 client/.DS_Store
 server/.DS_Store
 .env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
 server/uploads/*
 !server/uploads/.gitkeep
 server/data

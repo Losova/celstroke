@@ -9,9 +9,7 @@ import {
 } from '../lib/api.js';
 import {
   mergeAnnotations,
-  mergeNotes,
-  sortAnnotations,
-  sortNotes
+  mergeNotes
 } from '../lib/time.js';
 
 export function useReviewData({ ownerToken = '', shareId }) {
@@ -46,7 +44,7 @@ export function useReviewData({ ownerToken = '', shareId }) {
         }
 
         startTransition(() => {
-          setAnnotations(sortAnnotations(nextAnnotations));
+          setAnnotations(current => mergeAnnotations(nextAnnotations, current));
         });
       } catch (error) {
         if (!isMounted) {
@@ -84,7 +82,7 @@ export function useReviewData({ ownerToken = '', shareId }) {
         }
 
         startTransition(() => {
-          setNotes(sortNotes(nextNotes));
+          setNotes(current => mergeNotes(nextNotes, current));
         });
       } catch (error) {
         if (!isMounted) {
@@ -180,7 +178,6 @@ export function useReviewData({ ownerToken = '', shareId }) {
     try {
       const savedNote = await translateNote({
         noteId: note.id,
-        noteText: note.noteText,
         ownerToken,
         shareId
       });

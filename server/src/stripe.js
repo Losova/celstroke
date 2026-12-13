@@ -3,7 +3,8 @@ import Stripe from 'stripe';
 const STRIPE_API_VERSION = '2026-02-25.clover';
 
 export function isStripeConfigured(runtimeConfig) {
-  return Boolean(runtimeConfig.stripeSecretKey && runtimeConfig.stripePriceId);
+  // Checkout has no entitlement or cancellation flow yet. Only allow sandbox trials.
+  return Boolean(runtimeConfig.stripeSecretKey?.startsWith('sk_test_') && runtimeConfig.stripePriceId);
 }
 
 export function createStripeClient(runtimeConfig) {
@@ -23,11 +24,11 @@ export async function createSubscriptionCheckoutSession({
 }) {
   const stripe = createStripeClient(runtimeConfig);
 
-  if (!stripe || !runtimeConfig.stripePriceId) {
+  if (!stripe || !isStripeConfigured(runtimeConfig)) {
     throw new Error('Stripe billing is not configured.');
   }
 
-  const baseUrl = runtimeConfig.appBaseUrl.replace(/\/$/, '');
+  const baseUrl = new URL(runtimeConfig.appBaseUrl).origin;
   const trimmedWorkspaceName = workspaceName.trim();
 
   return stripe.checkout.sessions.create({

@@ -26,7 +26,7 @@ export async function fetchAppConfig() {
   return parseResponse(await fetch('/api/config'));
 }
 
-export async function uploadVideo({ file, title, ...metadata }) {
+export async function uploadVideo({ file, title, uploadPassword, ...metadata }) {
   const formData = new FormData();
   formData.append('video', file);
   formData.append('title', title);
@@ -42,6 +42,7 @@ export async function uploadVideo({ file, title, ...metadata }) {
   return parseResponse(
     await fetch('/api/uploads', {
       method: 'POST',
+      headers: uploadPassword ? { 'X-Upload-Password': uploadPassword } : {},
       body: formData
     })
   );
@@ -131,14 +132,10 @@ export async function saveNote(shareId, note) {
   );
 }
 
-export async function translateNote({ noteId, noteText, ownerToken, shareId }) {
+export async function translateNote({ noteId, ownerToken, shareId }) {
   return parseResponse(
     await fetch(`/api/videos/${shareId}/notes/${noteId}/translation`, {
-      body: JSON.stringify({ noteText }),
-      headers: {
-        ...buildOwnerHeaders(ownerToken),
-        'Content-Type': 'application/json'
-      },
+      headers: buildOwnerHeaders(ownerToken),
       method: 'POST'
     })
   );

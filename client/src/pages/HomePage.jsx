@@ -109,13 +109,14 @@ function getCreateLinkHint({
   }
 
   if (configError) {
-    return 'Configuration error. Check your Supabase setup.';
+    return 'Configuration error. Check the server settings.';
   }
 
   return 'Ready to create the client review link.';
 }
 
 export default function HomePage({ config, configLoading, configError }) {
+  const [uploadPassword, setUploadPassword] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const [projectTitle, setProjectTitle] = useState('');
   const [brandAccent, setBrandAccent] = useState('#d6a15f');
@@ -137,6 +138,8 @@ export default function HomePage({ config, configLoading, configError }) {
   const isDisabled = uploading || configLoading;
   const createShareLinkDisabled =
     isDisabled ||
+    config?.uploadsEnabled === false ||
+    (config?.requiresPassword && !uploadPassword) ||
     !selectedFile ||
     !projectTitle.trim() ||
     Boolean(configError);
@@ -196,19 +199,12 @@ export default function HomePage({ config, configLoading, configError }) {
         clientName,
         dueAt,
         file: selectedFile,
+        uploadPassword,
         title: projectTitle.trim(),
         versionLabel
       });
 
-      try {
-        window.localStorage.setItem(
-          `translate:owner-token:${payload.shareId}`,
-          payload.ownerToken
-        );
-      } catch {
-        // Local owner hints are optional.
-      }
-
+      setUploadPassword('');
       setResult(payload);
     } catch (uploadError) {
       setError(uploadError.message);
@@ -310,8 +306,7 @@ export default function HomePage({ config, configLoading, configError }) {
             <p className="label">Uploader</p>
             <h2 className="text-2xl font-semibold text-white">Publish a review-ready MP4</h2>
             <p className="max-w-2xl text-sm leading-7 text-slate-300">
-              The file is uploaded through Express, stored in Supabase Storage,
-              and returned as a named project with a unique shareable URL.
+              Only upload work you have permission to share. Anyone with the review link can see the video, client name and feedback, and record a decision. Save your private owner link separately.
             </p>
           </div>
 
@@ -374,8 +369,7 @@ export default function HomePage({ config, configLoading, configError }) {
                   </p>
                   <p className="mt-2 max-w-xl text-sm leading-7 text-slate-300">
                     Built for quick dailies, turntables, and blocking passes. The
-                    server validates the format, saves the file to Supabase
-                    Storage, and creates a reusable project record.
+                    server checks the file header and creates a review link.
                   </p>
                 </div>
               </div>
@@ -412,8 +406,8 @@ export default function HomePage({ config, configLoading, configError }) {
                     portal instead of a loose file link.
                   </p>
                 </div>
-                <TooltipBadge tooltip="Studio Plan unlocks branded portals, PDF report export, client approval flow, and Stripe billing.">
-                  SaaS
+                <TooltipBadge tooltip="Add optional details for this review. Client names are visible to reviewers.">
+                  Branding
                 </TooltipBadge>
               </div>
 
@@ -559,13 +553,16 @@ export default function HomePage({ config, configLoading, configError }) {
               <p className="label">Publish</p>
               <div className="mt-4 space-y-4 text-sm leading-7 text-slate-300">
                 <p>1. Upload the MP4 through the Express API.</p>
-                <p>2. Store playback in the Supabase video bucket.</p>
-                <p>3. Generate separate owner and client links.</p>
+                <p>{config?.storageMode === 'local'
+                  ? '2. Files and notes stay on this server. Localhost links work only on this computer.'
+                  : '2. Videos, review details and notes are stored in Supabase.'}</p>
+                <p>3. Keep the owner link private. Reviews remain stored until manually deleted.
+                  {config?.remoteTranslation && ' Translating a note sends its text to OpenAI.'}</p>
               </div>
 
               {configLoading ? (
                 <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-slate-300">
-                  Loading Supabase project configuration…
+                  Loading review settings…
                 </div>
               ) : null}
 
@@ -581,13 +578,23 @@ export default function HomePage({ config, configLoading, configError }) {
                 </div>
               ) : null}
 
+              {config?.requiresPassword && (config.uploadsEnabled ? (
+                <label className="mt-4 block text-sm text-stone-300">
+                  Studio upload password
+                  <input className="mt-2 block w-full rounded-xl bg-black/30 p-3"
+                    type="password" autoComplete="off" value={uploadPassword}
+                    onChange={event => setUploadPassword(event.target.value)} />
+                </label>
+              ) : (
+                <p className="mt-4 text-sm text-amber-100">Uploads are paused until the studio sets a server password. Existing review links still work.</p>
+              ))}
               <span className="group relative mt-6 block">
                 <button
                   className="inline-flex w-full items-center justify-center rounded-full bg-stone-100 px-5 py-3 text-sm font-semibold text-stone-950 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:bg-stone-500"
                   disabled={createShareLinkDisabled}
                   type="submit"
                 >
-                  {uploading ? 'Uploading to Supabase…' : 'Create Share Link'}
+                  {uploading ? 'Uploading…' : 'Create Share Link'}
                 </button>
                 {createShareLinkDisabled ? (
                   <span className="pointer-events-none absolute left-1/2 top-[calc(100%+0.75rem)] z-10 hidden w-max max-w-[min(22rem,90vw)] -translate-x-1/2 rounded-2xl border border-stone-700 bg-stone-950/95 px-4 py-2 text-xs text-stone-200 shadow-2xl group-hover:block">
@@ -599,12 +606,13 @@ export default function HomePage({ config, configLoading, configError }) {
                 {createShareLinkHint}
               </p>
 
+              {config?.billingConfigured && (
               <div className="mt-6 rounded-[1.35rem] border border-stone-700/70 bg-stone-950/70 p-5">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="label">$18/month Studio Plan</p>
+                  <p className="label">Studio plan preview</p>
                   <p className="mt-3 text-2xl font-semibold text-white">
-                    Sell this as a client approval portal.
+                    Stripe test mode. No real payments.
                   </p>
                 </div>
                 <div className="mono rounded-full border border-amber-300/25 bg-amber-300/10 px-3 py-1.5 text-xs text-amber-100">
@@ -654,19 +662,21 @@ export default function HomePage({ config, configLoading, configError }) {
                   {billingLoading
                     ? 'Opening Stripe…'
                     : config?.billingConfigured
-                      ? 'Start $18/month plan'
+                      ? 'Open test checkout'
                       : 'Add Stripe keys to enable checkout'}
                 </button>
               </form>
               </div>
+              )}
 
               {result ? (
                 <div className="mt-6 rounded-[1.35rem] border border-amber-300/25 bg-amber-300/[0.07] p-5">
                 <div className="mb-5 rounded-[1.2rem] border border-emerald-300/20 bg-emerald-300/[0.08] p-4">
-                  <p className="label text-emerald-100">Ready To Send</p>
+                  <p className="label text-emerald-100">{config?.storageMode === 'local' ? 'Local review ready' : 'Ready to send'}</p>
                   <p className="mt-2 text-sm leading-7 text-emerald-50/90">
-                    Your client link is live. Send the client view for feedback and keep
-                    the owner workspace private for translation, cleanup, and report export.
+                    {config?.storageMode === 'local'
+                      ? 'Open both views on this computer. Remote clients need a hosted review.'
+                      : 'Send only the client view to your reviewers.'} Save the owner link privately.
                   </p>
                 </div>
                 <p className="label text-amber-100">Project Cockpit</p>
@@ -686,9 +696,9 @@ export default function HomePage({ config, configLoading, configError }) {
                   </div>
 
                   <div className="grid gap-2 text-xs leading-6 text-stone-300">
-                    <p>✓ Client link is safe to send for review.</p>
+                    <p>✓ Everyone with access to the client link can review.</p>
                     <p>✓ Owner link unlocks translation, cleanup, and export.</p>
-                    <p>✓ Owner token is also saved in this browser.</p>
+                    <p>✓ Save the owner link before closing this page.</p>
                   </div>
                 </div>
 

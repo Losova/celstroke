@@ -318,7 +318,7 @@ export async function ensureBucket() {
       const { error: createError } = await adminSupabase.storage.createBucket(
         config.bucketName,
         {
-          public: true,
+          public: false,
           allowedMimeTypes: ['video/mp4'],
           fileSizeLimit: 524_288_000
         }
@@ -348,7 +348,7 @@ export async function uploadVideoToStorage(shareId, filePath) {
     .upload(storagePath, fileStream, {
       contentType: 'video/mp4',
       upsert: false,
-      cacheControl: '3600'
+      cacheControl: '0'
     });
 
   if (error) {
@@ -369,6 +369,15 @@ export async function deleteStoredVideo(shareId) {
   if (error) {
     throw new Error(`Unable to delete the uploaded video: ${error.message}`);
   }
+}
+
+export async function signVideo(shareId, seconds) {
+  requireSupabaseConfiguration();
+  const { data, error } = await adminSupabase.storage
+    .from(config.bucketName)
+    .createSignedUrl(buildVideoPath(shareId), seconds);
+  if (error) throw new Error('Unable to sign playback.');
+  return data.signedUrl;
 }
 
 export async function getStoredVideo(shareId) {

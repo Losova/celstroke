@@ -24,14 +24,20 @@ const storageMode =
         ? 'supabase'
         : 'local';
 
+if (storageMode === 'supabase' && !hasSupabaseConfig) {
+  throw new Error('Supabase storage requires the server credentials.');
+}
+
 export const config = {
-  host: process.env.HOST ?? null,
+  host: process.env.HOST ?? (storageMode === 'local' ? '127.0.0.1' : null),
+  trustedProxyHops: Number(process.env.TRUSTED_PROXY_HOPS || 0),
   port: Number(process.env.PORT ?? 3001),
   storageMode,
   hasSupabaseConfig,
   supabaseUrl: process.env.SUPABASE_URL ?? null,
   supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY ?? null,
   supabaseSecretKey: process.env.SUPABASE_SECRET_KEY ?? null,
+  uploadPassword: process.env.CELSTROKE_UPLOAD_PASSWORD || '',
   openaiApiKey: process.env.OPENAI_API_KEY ?? null,
   aiFallbackEnabled: process.env.AI_FALLBACK_ENABLED !== 'false',
   appBaseUrl: process.env.APP_BASE_URL ?? `http://localhost:${process.env.PORT ?? 3001}`,
