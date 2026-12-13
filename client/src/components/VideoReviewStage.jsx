@@ -8,7 +8,8 @@ export default function VideoReviewStage({
   notes,
   annotations,
   undo,
-  sample
+  sample,
+  onDuration
 }) {
   const { videoRef, activeTool, currentTimestampMs: ms, isPaused } = c;
   const [duration, setDuration] = useState(0);
@@ -16,6 +17,65 @@ export default function VideoReviewStage({
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState('');
   const stage = useRef(null);
+  const [fps, setFps] = useState(24);
+  const [from, setFrom] = useState(0),
+    [to, setTo] = useState(null);
+  const [loop, setLoop] = useState(false);
+  const end = to ?? duration;
+  const [compare, setCompare] = useState(null),
+    [wipe, setWipe] = useState(50);
+  const second = useRef(null),
+    picker = useRef(null);
+  const [compareError, setCompareError] = useState('');
+  function point(start) {
+    const t = videoRef.current.currentTime;
+    videoRef.current.pause();
+    if (start) {
+      if (t > duration - 0.05) return;
+      setFrom(t);
+      if (end <= t + 0.05) setTo(null);
+    } else {
+      if (t < 0.05) return;
+      setTo(t);
+      if (t <= from + 0.05) setFrom(0);
+    }
+    setLoop(false);
+  }
+  function restart() {
+    const video = videoRef.current;
+    if (video) {
+      video.currentTime = from;
+      video.play().catch(() => setError('Press play to resume.'));
+    }
+  }
+  useEffect(() => {
+    if (loop && !isPaused && ms >= end * 1000 && !videoRef.current.seeking)
+      restart();
+  }, [ms, loop, end, isPaused]);
+  useEffect(
+    () => () => {
+      if (compare) URL.revokeObjectURL(compare.url);
+    },
+    [compare]
+  );
+  function syncComparison() {
+    const other = second.current,
+      main = videoRef.current;
+    if (!main || !other || !other.readyState) return;
+    const target = Math.min(main.currentTime, other.duration);
+    if (Math.abs(other.currentTime - target) > (main.paused ? 0.001 : 0.075))
+      other.currentTime = target;
+    other.playbackRate = main.playbackRate;
+    if (main.paused || main.currentTime >= other.duration) other.pause();
+    else if (other.paused)
+      other.play().catch((e) => {
+        if (e.name !== 'AbortError')
+          setCompareError('Comparison playback unavailable. Try another MP4.');
+      });
+  }
+  useEffect(() => {
+    syncComparison();
+  }, [ms, isPaused, rate, compare]);
   function seek(time) {
     videoRef.current.pause();
     c.seekVideo(Math.max(0, Math.min(duration, time)));
@@ -24,13 +84,15 @@ export default function VideoReviewStage({
     const video = videoRef.current;
     if (!video.paused) return video.pause();
     c.setActiveTool('none');
+    if (loop && (video.currentTime < from || video.currentTime >= end))
+      video.currentTime = from;
     video.play().catch((e) => {
       if (e.name !== 'AbortError')
         setError('Playback failed. Try an H.264 MP4 or reopen the clip.');
     });
   }
   function step(dir) {
-    seek(videoRef.current.currentTime + dir / 24);
+    seek(videoRef.current.currentTime + dir / fps);
   }
   useEffect(() => {
     function keyboard(e) {
@@ -41,6 +103,8 @@ export default function VideoReviewStage({
         e.target.closest('button,input,textarea,select,a,[contenteditable]')
       )
         return;
+      if (duration && e.code === 'KeyI') point(true);
+      if (duration && e.code === 'KeyO') point(false);
       if (e.code === 'Space') {
         e.preventDefault();
         toggle();
@@ -59,7 +123,9 @@ export default function VideoReviewStage({
     <section className="stage" ref={stage} aria-label="Video review">
       <div className="screen" ref={c.canvasContainerRef}>
         <video
-          poster={sample ? import.meta.env.BASE_URL + "last-car.jpg" : undefined}
+          poster={
+            sample ? import.meta.env.BASE_URL + 'last-car.jpg' : undefined
+          }
           ref={videoRef}
           src={videoUrl}
           playsInline
@@ -68,6 +134,7 @@ export default function VideoReviewStage({
           aria-label="Review clip"
           onLoadedMetadata={(e) => {
             setDuration(e.target.duration);
+            onDuration?.(e.target.duration);
             if (sample) e.target.currentTime = 3;
             c.syncTimeFromVideo();
           }}
@@ -85,8 +152,33 @@ export default function VideoReviewStage({
             c.setIsPaused(false);
             c.setActiveTool('none');
           }}
+          onEnded={() => {
+            if (loop) restart();
+          }}
           onSeeked={() => c.syncTimeFromVideo()}
         />
+        {compare && (
+          <>
+            <video
+              className="cutB"
+              ref={second}
+              src={compare.url}
+              muted
+              playsInline
+              preload="auto"
+              aria-label="Comparison clip"
+              onLoadedData={syncComparison}
+              onError={() => {
+                setCompareError('Cannot decode comparison. Try an H.264 MP4.');
+                setCompare(null);
+              }}
+              style={{ clipPath: 'inset(0 0 0 ' + wipe + '%)' }}
+            />
+            <div className="wipeLine" style={{ left: wipe + '%' }} />
+            <span className="cutLabel">A</span>
+            <span className="cutLabel right">B</span>
+          </>
+        )}
         <div
           className="overlay"
           style={{
@@ -101,8 +193,32 @@ export default function VideoReviewStage({
           </p>
         )}
       </div>
+      {compare && (
+        <div className="wipeControl">
+          <span>A</span>
+          <input
+            type="range"
+            aria-label="Comparison split"
+            min={0}
+            max={100}
+            value={wipe}
+            onChange={(e) => setWipe(+e.target.value)}
+          />
+          <span title={compare.name}>B · {compare.name}</span>
+        </div>
+      )}
+      {compareError && <p role="alert">{compareError}</p>}
       <div className="transport">
         <div className="track" style={{ '--progress': progress + '%' }}>
+          {duration > 0 && (loop || to !== null || from > 0) && (
+            <div
+              className="loopRange"
+              style={{
+                left: (100 * from) / duration + '%',
+                width: (100 * (end - from)) / duration + '%'
+              }}
+            />
+          )}
           <input
             aria-label="Seek through video"
             type="range"
@@ -133,7 +249,7 @@ export default function VideoReviewStage({
         </div>
         <div className="controls">
           <button
-            title="Back 1/24 second (←)"
+            title={`Back 1/${fps} second (←)`}
             aria-label="Step back"
             onClick={() => step(-1)}
           >
@@ -148,7 +264,7 @@ export default function VideoReviewStage({
             <Icon name={isPaused ? 'play' : 'pause'} size={20} />
           </button>
           <button
-            title="Forward 1/24 second (→)"
+            title={`Forward 1/${fps} second (→)`}
             aria-label="Step forward"
             onClick={() => step(1)}
           >
@@ -195,6 +311,91 @@ export default function VideoReviewStage({
             <Icon name="expand" />
           </button>
         </div>
+      </div>
+      <div className="loopStrip">
+        <button
+          disabled={!duration || ms > duration * 1000 - 50}
+          onClick={() => point(true)}
+          title="Set loop start (I)"
+        >
+          In <span>{formatTimestampMs(Math.round(from * 1000))}</span>
+        </button>
+        <button
+          disabled={ms < 50}
+          onClick={() => point(false)}
+          title="Set loop end (O)"
+        >
+          Out <span>{formatTimestampMs(Math.round(end * 1000))}</span>
+        </button>
+        <button
+          disabled={!duration}
+          aria-pressed={loop}
+          onClick={() => {
+            if (!loop) {
+              c.setActiveTool('none');
+              restart();
+            }
+            setLoop(!loop);
+          }}
+        >
+          <Icon name="reset" size={14} />
+          {loop ? 'Loop on' : 'Loop'}
+        </button>
+        {(to !== null || from > 0) && (
+          <button
+            aria-label="Clear loop points"
+            onClick={() => {
+              setFrom(0);
+              setTo(null);
+              setLoop(false);
+            }}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        )}
+        <select
+          value={fps}
+          aria-label="Frame step rate"
+          onChange={(e) => setFps(Number(e.target.value))}
+        >
+          {[12, 24, 25, 30, 48, 50, 60].map((n) => (
+            <option key={n} value={n}>
+              {n} fps
+            </option>
+          ))}
+        </select>
+        <input
+          hidden
+          ref={picker}
+          type="file"
+          aria-label="Comparison MP4"
+          accept="video/mp4"
+          onChange={(e) => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            if (!/\.mp4$/i.test(file.name)) {
+              setCompareError('Choose an MP4 for comparison.');
+              return;
+            }
+            setCompareError('');
+            setCompare({ url: URL.createObjectURL(file), name: file.name });
+            setWipe(50);
+          }}
+        />
+        <button
+          className="compare"
+          aria-pressed={!!compare}
+          title="Compare a local MP4 from the same start time"
+          onClick={() => {
+            videoRef.current.pause();
+            setCompareError('');
+            if (compare) setCompare(null);
+            else picker.current.click();
+          }}
+        >
+          {compare ? 'Close comparison' : 'Compare cuts'}
+        </button>
       </div>
       <div className="tools">
         {[

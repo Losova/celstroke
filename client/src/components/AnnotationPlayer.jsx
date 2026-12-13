@@ -34,9 +34,10 @@ export default function AnnotationPlayer({
     pause();
     c.seekVideo(time);
   }
-  function submit(noteText) {
+  function submit(noteText, kind) {
     return r.persistNote({
       noteText,
+      ...(preview ? { kind } : {}),
       sessionId,
       timestampSeconds: Number(
         (c.videoRef.current?.currentTime || 0).toFixed(3)
@@ -60,6 +61,7 @@ export default function AnnotationPlayer({
       <div className="desk">
         <VideoReviewStage
           controller={c}
+          onDuration={preview?.setDuration}
           videoUrl={videoUrl}
           notes={r.notes}
           annotations={r.annotations}
@@ -85,7 +87,7 @@ export default function AnnotationPlayer({
           onTranslate={r.translateReviewNote}
           openAiConfigured={openAiConfigured}
           translatingNoteId={r.translatingNoteId}
-          preview={!!preview}
+          preview={preview}
           onDeleteNote={r.deleteNote}
         />
       </div>

@@ -4,17 +4,34 @@
 
 [![Celstroke review of a gondola shot with frame notes](docs/Celstroke.jpg)](https://losova.github.io/celstroke/)
 
-Play *Last car home*, select a note to jump to a frame, or open an MP4 from your device. The sample keeps edits in the current tab. Export a PDF before leaving. Press Space to play or pause and use the arrow keys to step in 1/24 second increments.
+Play *Last car home*, select a note to jump to a frame, or open an MP4 from your device. The sample keeps edits in the current tab. Export a PDF before leaving. Press Space to play or pause and use the arrow keys to step at the selected rate.
 
 The Pages workflow runs `npm run build:portfolio` for a static demo under `/celstroke/`. It needs no server keys. Run the standard build for desktop and shared reviews.
 
 Celstroke is a React + Express review app for animation teams. Animators can upload an MP4, get a shareable review link, collect timestamped notes and frame annotations, translate vague feedback into actionable creative direction, and export a clean PDF report.
 
-## Portfolio evaluation
+
+## Reviewing a cut
+
+Set **In** and **Out** on the player or use I and O while the player has focus outside inputs. Select **Loop** to repeat that range. Choose a step rate for the arrow keys. Stepping uses seconds divided by the selected frame rate, so variable frame rate media may land between source frames.
+
+Use **Compare cuts** to load a second local MP4. Drag the split to compare the same moment. Both cuts start at zero. Audio and drawings belong to A, and B holds its last frame if it ends first. This is a playback aid, not timecode synchronization.
+
+## Classroom walkthrough
+
+1. In the browser demo or desktop sample, select **Classroom**. Open the same authorized MP4 on each device or use the included shot.
+2. Enter a shared brief and an optional nickname. Avoid names, grades and confidential material. Try “Where does the cabin feel weightless?”
+3. Pause at a frame. Write a strength, a question or a suggestion. Score staging, timing, motion and story under **Rubric**. Leave unrated items blank and propose one change.
+4. Under **Exchange notes**, save a JSON file. Share it through an approved channel. On the same clip, import each review and look under **Rubric** for peer cards. Existing IDs are kept when a file is imported twice. The file contains all saved notes and rubrics, including previously imported ones. It does not verify who wrote them.
+5. Search the notes, mark revisions resolved and export a PDF for the next pass. Save before reloading. Drawings are temporary and the PDF lists their timestamps. A notes file contains neither video nor drawings.
+
+Classroom feedback and resolution are local to the sample player. The hosted shared-review API remains separate.
+
+## Portfolio evaluation and classroom use
 
 [License](LICENSE) · [Terms](client/public/terms.html) · [Privacy](client/public/privacy.html) · [Contact Duat Realm Studio](https://www.duatrealmstudio.com/contact)
 
-Use authorized sample material. The app asks for confirmation before upload and before sending a note to OpenAI. Owners can permanently delete the active review below the player. A PDF export is a separate copy. The root build and development scripts generate the license and third party notices from the installed packages.
+Teachers and students may use the official demo and desktop builds for classroom critiques under the included license. Use authorized sample material. The app asks for confirmation before upload and before sending a note to OpenAI. Owners can permanently delete the active review below the player. A PDF export is a separate copy. The root build and development scripts generate the license and third party notices from the installed packages.
 
 ## Stack
 

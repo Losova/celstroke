@@ -1,3 +1,4 @@
+import { criteria, levels } from './critique.js';
 import { jsPDF } from 'jspdf';
 import { formatTimestampMs, sortAnnotations } from './time.js';
 
@@ -5,7 +6,13 @@ function clean(value) {
   return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
 }
 
-export function downloadProjectReport({ annotations, notes, project }) {
+export function downloadProjectReport({
+  annotations,
+  notes,
+  project,
+  cards = [],
+  brief
+}) {
   const doc = new jsPDF({ format: 'letter', unit: 'pt' });
   const title = clean(project?.title) || 'Untitled review';
   doc.setProperties({ title, creator: 'Celstroke' });
@@ -39,8 +46,25 @@ export function downloadProjectReport({ annotations, notes, project }) {
   }
   page();
   write(title, 22, true);
-  write(notes.length + ' notes    /    ' + annotations.length + ' drawings');
+  write(
+    notes.length +
+      (notes.length === 1 ? ' note' : ' notes') +
+      '    /    ' +
+      annotations.length +
+      (annotations.length === 1 ? ' drawing' : ' drawings')
+  );
   y += 14;
+  if (brief) write('Brief    ' + clean(brief), 12, true);
+  for (const card of cards) {
+    space(110);
+    y += 12;
+    write('Shot rubric    /    ' + clean(card.author), 13, true);
+    criteria.forEach(([label], i) =>
+      write(label + '    ' + levels[card.scores[i]], 11, false, 12)
+    );
+    if (card.next) write('Next pass    ' + clean(card.next), 11, true);
+  }
+  y += 15;
   for (const note of [...notes].sort(
     (a, b) => a.timestampSeconds - b.timestampSeconds
   )) {
@@ -50,7 +74,9 @@ export function downloadProjectReport({ annotations, notes, project }) {
     write(
       formatTimestampMs(Math.round(note.timestampSeconds * 1000)) +
         '    ' +
-        (clean(note.author) || 'Reviewer'),
+        (clean(note.author) || 'Reviewer') +
+        (note.kind && note.kind !== 'Note' ? '    /    ' + note.kind : '') +
+        (note.resolved ? '    /    Resolved' : ''),
       10,
       true
     );

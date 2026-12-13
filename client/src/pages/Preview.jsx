@@ -6,6 +6,9 @@ import Icon from '../components/Icon.jsx';
 import { mergeAnnotations, mergeNotes } from '../lib/time.js';
 import { downloadProjectReport } from '../lib/report.js';
 
+import { blankCard, hasCard } from '../lib/critique.js';
+import { Exchange } from '../components/Critique.jsx';
+import '../critique.css';
 const notes0 = [
   {
     id: 'a',
@@ -55,9 +58,28 @@ export default function Preview({ canUpload }) {
   const [error, setError] = useState('');
   const picker = useRef(null);
   const title = file?.name || 'Last car home';
-  const dirty =
-    notes.some((n) => n.author === 'You') ||
-    annotations.some((a) => a.sessionId);
+  const [classroom, setClassroom] = useState(false);
+  const [alias, setAlias] = useState('');
+  const [brief, setBrief] = useState('');
+  const [card, setCard] = useState(blankCard);
+  const [received, setReceived] = useState([]);
+  const [duration, setDuration] = useState(0);
+  const [changed, setChanged] = useState(false);
+  const [drafting, setDrafting] = useState(false);
+  const dirty = changed || drafting || !!brief || hasCard(card);
+  const author = classroom ? alias.trim() || 'Peer' : 'You';
+  const cards = hasCard(card)
+    ? [{ ...card, author: alias.trim() || 'Peer' }, ...received]
+    : received;
+  useEffect(() => {
+    if (!dirty) return;
+    function warn(e) {
+      e.preventDefault();
+      e.returnValue = true;
+    }
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
   useEffect(
     () => () => {
       if (file) URL.revokeObjectURL(file.url);
@@ -81,10 +103,18 @@ export default function Preview({ canUpload }) {
       next
         ? {
             name: next.name.replace(/\.mp4$/i, ''),
+            source: next,
             url: URL.createObjectURL(next)
           }
         : null
     );
+    setDrafting(false);
+    setChanged(false);
+    setBrief('');
+    setCard(blankCard());
+    setReceived([]);
+    setDuration(0);
+    setAlias('');
     setNotes(next ? [] : notes0);
     setAnnotations(next ? [] : marks0);
     setRev((n) => n + 1);
@@ -92,10 +122,44 @@ export default function Preview({ canUpload }) {
   const preview = {
     notes,
     annotations,
+    classroom,
+    brief,
+    card,
+    received,
+    cards,
+    file: file?.source,
+    duration,
+    setDuration,
+    setDrafting,
+    updateCard(patch) {
+      setCard((old) => ({ ...old, ...patch }));
+    },
+    merge(merged, peerCards, goal) {
+      setNotes(merged);
+      setReceived(peerCards);
+      setChanged(true);
+      if (goal || peerCards.length) setClassroom(true);
+      if (!brief) setBrief(goal);
+    },
+    resolve(id) {
+      setNotes((v) =>
+        v.map((n) => (n.id === id ? { ...n, resolved: !n.resolved } : n))
+      );
+      setChanged(true);
+    },
     async persistNote(n) {
+      if (notes.length >= 500) {
+        setError(
+          'This review has 500 notes. Save the feedback and start a fresh review.'
+        );
+        throw new Error('Note limit');
+      }
+      setChanged(true);
       const note = {
         ...n,
-        author: 'You',
+        author,
+        mine: true,
+        kind: n.kind || 'Note',
         id: crypto.randomUUID(),
         createdAt: new Date().toISOString()
       };
@@ -103,6 +167,7 @@ export default function Preview({ canUpload }) {
       return note;
     },
     async persistAnnotation(a) {
+      setChanged(true);
       const mark = {
         ...a,
         id: crypto.randomUUID(),
@@ -112,15 +177,18 @@ export default function Preview({ canUpload }) {
       setAnnotations((v) => mergeAnnotations(v, mark));
     },
     async removeAnnotation(id) {
+      setChanged(true);
       setAnnotations((v) => v.filter((m) => m.id !== id));
     },
     deleteNote(id) {
+      setChanged(true);
+      setError('');
       setNotes((v) => v.filter((n) => n.id !== id));
     }
   };
   return (
     <AppShell
-      context="Review room"
+      context={classroom ? 'Classroom' : 'Review room'}
       actions={
         <>
           {canUpload && (
@@ -146,7 +214,13 @@ export default function Preview({ canUpload }) {
           <button
             className="btn primary"
             onClick={() =>
-              downloadProjectReport({ project: { title }, annotations, notes })
+              downloadProjectReport({
+                project: { title },
+                annotations,
+                notes,
+                cards,
+                brief
+              })
             }
           >
             <Icon name="download" />
@@ -164,11 +238,52 @@ export default function Preview({ canUpload }) {
           </div>
           <h1>{title}</h1>
         </div>
-        <button className="quiet" onClick={() => change(null)}>
-          <Icon name="reset" />
-          {file ? 'Return to sample' : 'Reset sample'}
-        </button>
+        <div className="sessionTools">
+          <Exchange room={preview} />
+          <button className="quiet" onClick={() => change(null)}>
+            <Icon name="reset" />
+            {file ? 'Return to sample' : 'Reset sample'}
+          </button>
+        </div>
       </div>
+      <section className="critiqueBar" aria-label="Review mode">
+        <div className="modes">
+          {['Studio', 'Classroom'].map((mode, i) => (
+            <button
+              key={mode}
+              aria-pressed={classroom === !!i}
+              onClick={() => setClassroom(!!i)}
+            >
+              {mode}
+            </button>
+          ))}
+        </div>
+        {classroom ? (
+          <>
+            <input
+              aria-label="Reviewer alias"
+              placeholder="Alias (optional)"
+              maxLength={32}
+              value={alias}
+              onChange={(e) => setAlias(e.target.value)}
+            />
+            <input
+              aria-label="Critique brief"
+              maxLength={180}
+              value={brief}
+              placeholder="Critique brief · What should we watch for?"
+              onChange={(e) => setBrief(e.target.value)}
+            />
+          </>
+        ) : (
+          <small>
+            Switch to Classroom for peer feedback and a shot rubric.
+          </small>
+        )}
+        <span className="summaryCount">
+          {notes.filter((n) => n.resolved).length} of {notes.length} resolved
+        </span>
+      </section>
       {error && <p role="alert">{error}</p>}
       <AnnotationPlayer
         key={rev}
@@ -179,11 +294,12 @@ export default function Preview({ canUpload }) {
       />
       <div className="hintrow">
         <span>
-          Your clip and edits stay in this tab. Export notes before closing.
+          Your clip stays in this tab. Save notes before closing. Drawings are
+          temporary.
         </span>
         <span>
           <kbd>Space</kbd> Play / pause <kbd>←</kbd>
-          <kbd>→</kbd> Step 1/24 s
+          <kbd>→</kbd> Step <kbd>I</kbd> <kbd>O</kbd> Loop points
         </span>
       </div>
     </AppShell>

@@ -1,0 +1,371 @@
+.sessionTools,
+.critiqueBar,
+.modes,
+.filterNotes,
+.noteMeta,
+.loopStrip,
+.wipeControl,
+.pack > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sessionTools,
+.loopStrip,
+.pack > div {
+  flex-wrap: wrap;
+}
+.exchange {
+  color: var(--lime);
+  border: 1px solid #3f4a34;
+}
+.critiqueBar {
+  margin: 0 0 16px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.modes {
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #181a1c;
+  gap: 2px;
+}
+.modes button,
+.loopStrip button,
+.noteMeta button,
+.kinds button {
+  font-size: 13px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  color: #bec2c6;
+  font-weight: 500;
+}
+.modes button[aria-pressed='true'] {
+  color: #fff;
+  background: #36393d;
+}
+.critiqueBar input,
+.filterNotes input,
+.rubric textarea,
+.filterNotes select,
+.rubric select,
+.loopStrip select {
+  border: 1px solid #36393d;
+  background: #111315;
+  border-radius: 7px;
+  padding: 9px 10px;
+  color: var(--fg);
+  font-size: 13px;
+  min-width: 0;
+}
+.critiqueBar input:first-of-type {
+  width: 158px;
+}
+.critiqueBar input:last-of-type {
+  flex: 1;
+  min-width: min(100%, 265px);
+}
+.summaryCount {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+.filterNotes {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.filterNotes input {
+  width: 100%;
+  flex: 1;
+}
+.filterNotes select {
+  max-width: 117px;
+}
+.jumpText {
+  display: block;
+  text-align: left;
+  color: #e0e2e1;
+  line-height: 1.5;
+  font-size: 14px;
+  margin-top: 7px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  width: 100%;
+}
+.jumpText:hover,
+.loopStrip button:hover,
+.noteMeta button:hover,
+.kinds button:hover {
+  color: var(--lime);
+}
+.noteMeta {
+  margin-top: 7px;
+  font-size: 12px;
+  color: #a9cbfb;
+}
+.noteMeta [data-kind='Strength'] {
+  color: #bce491;
+}
+.noteMeta [data-kind='Question'] {
+  color: #ffd2a7;
+}
+.noteMeta button,
+.loopStrip button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.noteMeta button {
+  padding: 2px 0;
+  color: #a8adb2;
+  font-size: 12px;
+}
+.noteMeta button[aria-pressed='true'] {
+  color: var(--lime);
+}
+.composer .kinds {
+  margin: 0 0 9px;
+  gap: 2px;
+}
+.composer .kinds button {
+  padding: 4px 5px;
+  font-size: 12px;
+}
+.kinds button[aria-pressed='true'],
+.loopStrip button[aria-pressed='true'] {
+  background: #303a26;
+  color: var(--lime);
+}
+.rubric,
+.pack {
+  padding: 18px;
+  font-size: 14px;
+}
+.rubric h3,
+.pack h2 {
+  font-weight: 600;
+  font-size: 18px;
+  letter-spacing: -0.03em;
+}
+.rubric h3 span {
+  color: var(--lime);
+  font-size: 12px;
+  float: right;
+  letter-spacing: 0;
+}
+.rubric p,
+.pack p {
+  color: #bbc0c6;
+  line-height: 1.55;
+  margin: 7px 0 14px;
+}
+.rubric label {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 5px;
+  margin: 9px 0;
+  border-top: 1px solid var(--line);
+  padding-top: 11px;
+}
+.rubric small,
+.rubric textarea {
+  grid-column: 1/-1;
+}
+.rubric select {
+  padding: 6px;
+}
+.rubric summary {
+  cursor: pointer;
+  color: var(--lime);
+  overflow-wrap: anywhere;
+}
+.rubric p {
+  overflow-wrap: anywhere;
+}
+.pack {
+  max-width: min(92vw, 480px);
+  background: #1a1c1f;
+  color: var(--fg);
+  border: 1px solid #34383c;
+  border-radius: 14px;
+  margin: auto;
+  padding: 26px;
+}
+.pack::backdrop {
+  background: #030508c9;
+}
+.loopStrip {
+  padding: 8px 15px;
+  border-top: 1px solid var(--line);
+  gap: 4px;
+}
+.loopStrip button,
+.loopStrip select {
+  font-size: 12px;
+  padding: 7px;
+}
+.loopStrip button span {
+  font:
+    11px ui-monospace,
+    monospace;
+  color: #d7dbdb;
+}
+.loopStrip select {
+  margin-left: auto;
+}
+.loopStrip .compare {
+  background: #292d32;
+  padding-inline: 11px;
+}
+.loopRange {
+  position: absolute;
+  height: 3px;
+  background: #9cc1ff;
+  bottom: 4px;
+  pointer-events: none;
+}
+.screen .cutB,
+.cutLabel,
+.wipeLine {
+  pointer-events: none;
+}
+.cutLabel {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  background: #101113db;
+  border-radius: 5px;
+  font: 12px monospace;
+  padding: 4px 8px;
+}
+.cutLabel.right {
+  left: auto;
+  right: 12px;
+}
+.wipeLine {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: white;
+  box-shadow: 0 0 5px #0008;
+}
+.wipeControl {
+  padding: 8px 20px;
+  font-size: 12px;
+}
+.wipeControl input {
+  flex: 1;
+  accent-color: var(--lime);
+}
+.wipeControl span {
+  max-width: 32%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.stage:fullscreen {
+  overflow: auto;
+  justify-content: flex-start;
+}
+.stage:fullscreen .screen {
+  flex: none;
+  width: min(100%, calc((100vh - 270px) * 16 / 9));
+  min-width: min(100%, 320px);
+}
+.feedback .tabs {
+  gap: 17px;
+  padding: 0 16px;
+}
+.feedback .tabs button {
+  gap: 5px;
+}
+.feedback .byline {
+  overflow-wrap: anywhere;
+  text-transform: none;
+}
+.byline .avatar,
+.byline .time {
+  flex-shrink: 0;
+}
+.feedback article {
+  padding: 13px 17px;
+}
+@media (max-width: 760px) {
+  .heading:has(.sessionTools) {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+    margin: 16px 0 9px;
+  }
+  .sessionTools {
+    gap: 4px;
+  }
+  .sessionTools .quiet {
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  .critiqueBar {
+    gap: 7px;
+    margin-bottom: 12px;
+  }
+  .critiqueBar small {
+    display: none;
+  }
+  .critiqueBar input:first-of-type {
+    flex: 1;
+    width: 110px;
+  }
+  .critiqueBar input:last-of-type {
+    flex-basis: 100%;
+  }
+  .modes button {
+    padding: 5px 7px;
+  }
+  .critiqueBar input,
+  .filterNotes input,
+  .rubric textarea {
+    font-size: 16px;
+  }
+  .summaryCount {
+    font-size: 12px;
+  }
+  .loopStrip {
+    padding: 6px;
+    justify-content: center;
+  }
+  .loopStrip select {
+    margin: 0;
+  }
+  .loopStrip button,
+  .loopStrip select {
+    font-size: 12px;
+    padding: 6px 4px;
+  }
+  .feedback .feed:has(.rubric) {
+    max-height: none;
+  }
+  .feedback .feed {
+    max-height: 335px;
+  }
+}
+.sessionTools .exchange {
+  padding: 0 12px;
+  color: var(--lime);
+}
+.jumpText {
+  font-weight: 400;
+}
+.noteMeta button {
+  font-weight: 500;
+}
+.feedback .byline button.time {
+  white-space: nowrap;
+}
+@media (max-width: 360px) {
+  .feedback .tabs {
+    gap: 11px;
+  }
+}
