@@ -54,7 +54,7 @@ function createServiceSetupError(message) {
 function requireSupabaseConfiguration() {
   if (!adminSupabase) {
     throw createServiceSetupError(
-      'Supabase is not configured. Reframe is running in local desktop mode.'
+      'Supabase is not configured. Celstroke is running in local desktop mode.'
     );
   }
 }

@@ -362,7 +362,7 @@ export function createApp({
   app.get('/api/config', (_request, response) => {
     response.json({
       annotationBucketMs: runtimeConfig.annotationBucketMs,
-      appName: 'Reframe',
+      appName: 'Celstroke',
       billingConfigured: isStripeConfigured(runtimeConfig),
       monthlyPriceUsd: runtimeConfig.monthlyPriceUsd,
       openAiConfigured: Boolean(

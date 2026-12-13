@@ -148,7 +148,7 @@ export default function HomePage({ config, configLoading, configError }) {
     uploading
   });
   const previewTitle = projectTitle.trim() || 'Snowfall color pass review';
-  const previewBrand = brandName.trim() || workspaceName.trim() || 'Reframe Studio';
+  const previewBrand = brandName.trim() || workspaceName.trim() || 'Celstroke Studio';
   const previewClient = clientName.trim() || 'Client review guest';
   const previewDeadline = formatDeadlineLabel(dueAt);
   const readyItems = [

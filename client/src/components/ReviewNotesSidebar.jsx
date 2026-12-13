@@ -135,7 +135,7 @@ export default function ReviewNotesSidebar({
                   </div>
                   <p className="font-medium text-stone-100">No feedback captured yet.</p>
                   <p className="mt-2 text-stone-400">
-                    Type a note below and press Enter. Reframe will pin it to the
+                    Type a note below and press Enter. Celstroke will pin it to the
                     current video timestamp automatically.
                   </p>
                 </div>

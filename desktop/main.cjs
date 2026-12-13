@@ -6,7 +6,7 @@ const DESKTOP_PORT = 37817;
 
 function getEnvTemplate() {
   return [
-    '# Reframe runs locally by default. No Supabase or OpenAI keys are required.',
+    '# Celstroke runs locally by default. No Supabase or OpenAI keys are required.',
     'STORAGE_MODE=local',
     'AI_FALLBACK_ENABLED=true',
     '# Optional cloud mode:',
@@ -21,7 +21,12 @@ function getEnvTemplate() {
 }
 
 function prepareDesktopEnvironment() {
-  const userDataPath = app.getPath('userData');
+  // Keep existing reviews, uploads and settings available after the rename.
+  const legacyPath = ['Reframe', 'reframe']
+    .map(name => path.join(app.getPath('appData'), name))
+    .find(dir => fs.existsSync(path.join(dir, 'local-data', 'reframe-local-data.json'))
+      || (fs.existsSync(path.join(dir, '.env')) && fs.existsSync(path.join(dir, 'temporary-uploads'))));
+  const userDataPath = legacyPath || app.getPath('userData');
   const envPath = path.join(userDataPath, '.env');
   const uploadsPath = path.join(userDataPath, 'temporary-uploads');
   const dataPath = path.join(userDataPath, 'local-data');
@@ -58,7 +63,7 @@ function createWindow(serverUrl) {
     minHeight: 720,
     minWidth: 1080,
     show: false,
-    title: 'Reframe',
+    title: 'Celstroke',
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
@@ -87,8 +92,8 @@ async function startDesktopApp() {
       buttons: ['Open .env file', 'Quit'],
       defaultId: 0,
       detail:
-        `${error.message}\n\nReframe runs locally by default and does not require Supabase or OpenAI keys. Its optional environment file is here:\n${envPath}`,
-      message: 'Reframe could not start',
+        `${error.message}\n\nCelstroke runs locally by default and does not require Supabase or OpenAI keys. Its optional environment file is here:\n${envPath}`,
+      message: 'Celstroke could not start',
       type: 'error'
     });
 

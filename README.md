@@ -1,6 +1,6 @@
-# Reframe
+# Celstroke
 
-Reframe is a React + Express review app for animation teams. Animators can upload an MP4, get a shareable review link, collect timestamped notes and frame annotations, translate vague feedback into actionable creative direction, and export a clean PDF report.
+Celstroke is a React + Express review app for animation teams. Animators can upload an MP4, get a shareable review link, collect timestamped notes and frame annotations, translate vague feedback into actionable creative direction, and export a clean PDF report.
 
 ## Stack
 
@@ -95,11 +95,11 @@ npm run build
 
 ## Desktop App Builds
 
-Reframe can also run as an Electron desktop app. The desktop app starts the
+Celstroke can also run as an Electron desktop app. The desktop app starts the
 local Express server, opens the React review UI in a native window, and stores
 videos, projects, notes, annotations, and reports in the user's app data folder.
 No Supabase URL, Supabase key, or OpenAI key is required for the downloadable
-demo. If no OpenAI key is present, Reframe uses a local creative-direction
+demo. If no OpenAI key is present, Celstroke uses a local creative-direction
 fallback for the Translate button.
 
 Run the desktop app locally:
@@ -125,7 +125,7 @@ commit a real `.env` file to GitHub.
 GitHub Actions will also build desktop artifacts whenever `main` is pushed. The
 workflow is in `.github/workflows/desktop-build.yml`, and completed desktop
 downloads appear under the workflow run's artifacts. For Windows, download
-`reframe-windows`, extract it, and run `Reframe.exe`.
+`celstroke-windows`, extract it, and run `Celstroke.exe`.
 
 ## Render Demo Deployment
 
@@ -147,7 +147,7 @@ then the Express server serves that frontend and the API from the same URL.
 Set `APP_BASE_URL` to the final Render URL, for example:
 
 ```bash
-https://reframe-demo.onrender.com
+https://your-service.onrender.com
 ```
 
 Render settings if you create the service manually instead of using Blueprint:

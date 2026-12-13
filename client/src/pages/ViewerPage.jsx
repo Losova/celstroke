@@ -166,7 +166,7 @@ export default function ViewerPage({ config, configError, configLoading }) {
 
   const projectStatus = project?.status ?? 'in_review';
   const brandAccent = project?.brandAccent ?? '#d6a15f';
-  const portalBrand = project?.brandName || 'Reframe Review';
+  const portalBrand = project?.brandName || 'Celstroke Review';
 
   return (
     <AppShell
