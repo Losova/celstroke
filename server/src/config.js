@@ -41,6 +41,9 @@ export const config = {
   openaiApiKey: process.env.OPENAI_API_KEY ?? null,
   aiFallbackEnabled: process.env.AI_FALLBACK_ENABLED !== 'false',
   appBaseUrl: process.env.APP_BASE_URL ?? `http://localhost:${process.env.PORT ?? 3001}`,
+  billingSandbox: process.env.NODE_ENV === 'development' &&
+    process.env.CELSTROKE_TEST_CHECKOUT === 'true' && storageMode === 'local' &&
+    !process.versions.electron && (!process.env.HOST || process.env.HOST === '127.0.0.1'),
   stripeSecretKey: process.env.STRIPE_SECRET_KEY ?? null,
   stripePriceId: process.env.STRIPE_PRICE_ID ?? null,
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET ?? null,

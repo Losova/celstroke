@@ -26,7 +26,7 @@ export async function fetchAppConfig() {
   return parseResponse(await fetch('/api/config'));
 }
 
-export async function uploadVideo({ file, title, uploadPassword, ...metadata }) {
+export async function uploadVideo({ file, title, uploadPassword, acceptedTerms, ...metadata }) {
   const formData = new FormData();
   formData.append('video', file);
   formData.append('title', title);
@@ -42,7 +42,10 @@ export async function uploadVideo({ file, title, uploadPassword, ...metadata }) 
   return parseResponse(
     await fetch('/api/uploads', {
       method: 'POST',
-      headers: uploadPassword ? { 'X-Upload-Password': uploadPassword } : {},
+      headers: {
+        ...(uploadPassword && { 'X-Upload-Password': uploadPassword }),
+        ...(acceptedTerms && { 'X-Upload-Terms': '2026-12-13' })
+      },
       body: formData
     })
   );
@@ -132,10 +135,19 @@ export async function saveNote(shareId, note) {
   );
 }
 
-export async function translateNote({ noteId, ownerToken, shareId }) {
+export async function deleteReview(shareId, ownerToken) {
+  return parseResponse(await fetch(`/api/projects/${shareId}`, {
+    headers: buildOwnerHeaders(ownerToken), method: 'DELETE'
+  }));
+}
+
+export async function translateNote({ noteId, ownerToken, shareId, remoteTranslation }) {
   return parseResponse(
     await fetch(`/api/videos/${shareId}/notes/${noteId}/translation`, {
-      headers: buildOwnerHeaders(ownerToken),
+      headers: {
+        ...buildOwnerHeaders(ownerToken),
+        ...(remoteTranslation && { 'X-Translation-Consent': 'confirmed' })
+      },
       method: 'POST'
     })
   );

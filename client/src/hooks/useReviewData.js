@@ -12,7 +12,7 @@ import {
   mergeNotes
 } from '../lib/time.js';
 
-export function useReviewData({ ownerToken = '', shareId }) {
+export function useReviewData({ ownerToken = '', shareId, remoteTranslation }) {
   const [annotations, setAnnotations] = useState([]);
   const [annotationsLoading, setAnnotationsLoading] = useState(true);
   const [annotationsError, setAnnotationsError] = useState('');
@@ -172,12 +172,16 @@ export function useReviewData({ ownerToken = '', shareId }) {
   }
 
   async function translateReviewNote(note) {
+    if (remoteTranslation && !window.confirm(
+      'Send this note to OpenAI? Confirm you have permission to share its text. The translation will be visible to anyone with this review link.'
+    )) return;
     setNoteTranslationError('');
     setTranslatingNoteId(note.id);
 
     try {
       const savedNote = await translateNote({
         noteId: note.id,
+        remoteTranslation,
         ownerToken,
         shareId
       });

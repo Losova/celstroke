@@ -295,3 +295,11 @@ export async function updateTimestampedNoteTranslation({
     return { ...note };
   });
 }
+
+export function deleteReviewRecords(shareId) {
+  return updateDatabase(database => {
+    for (const collection of ['annotations', 'notes', 'projects']) {
+      database[collection] = database[collection].filter(record => record.shareId !== shareId);
+    }
+  });
+}

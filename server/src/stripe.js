@@ -4,7 +4,7 @@ const STRIPE_API_VERSION = '2026-02-25.clover';
 
 export function isStripeConfigured(runtimeConfig) {
   // Checkout has no entitlement or cancellation flow yet. Only allow sandbox trials.
-  return Boolean(runtimeConfig.stripeSecretKey?.startsWith('sk_test_') && runtimeConfig.stripePriceId);
+  return Boolean(runtimeConfig.billingSandbox === true && runtimeConfig.stripeSecretKey?.startsWith('sk_test_') && runtimeConfig.stripePriceId);
 }
 
 export function createStripeClient(runtimeConfig) {

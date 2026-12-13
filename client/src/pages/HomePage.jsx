@@ -86,6 +86,7 @@ function TooltipBadge({ children, tooltip }) {
 }
 
 function getCreateLinkHint({
+  acceptedTerms,
   configError,
   configLoading,
   projectTitle,
@@ -112,6 +113,8 @@ function getCreateLinkHint({
     return 'Configuration error. Check the server settings.';
   }
 
+  if (!acceptedTerms) return 'Confirm your sharing rights and review the terms to continue.';
+
   return 'Ready to create the client review link.';
 }
 
@@ -121,7 +124,7 @@ export default function HomePage({ config, configLoading, configError }) {
   const [projectTitle, setProjectTitle] = useState('');
   const [brandAccent, setBrandAccent] = useState('#d6a15f');
   const [brandName, setBrandName] = useState('');
-  const [clientEmail, setClientEmail] = useState('');
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [clientName, setClientName] = useState('');
   const [dueAt, setDueAt] = useState('');
   const [versionLabel, setVersionLabel] = useState('Version 1');
@@ -140,10 +143,12 @@ export default function HomePage({ config, configLoading, configError }) {
     isDisabled ||
     config?.uploadsEnabled === false ||
     (config?.requiresPassword && !uploadPassword) ||
+    !acceptedTerms ||
     !selectedFile ||
     !projectTitle.trim() ||
     Boolean(configError);
   const createShareLinkHint = getCreateLinkHint({
+    acceptedTerms,
     configError,
     configLoading,
     projectTitle,
@@ -164,7 +169,7 @@ export default function HomePage({ config, configLoading, configError }) {
       label: 'Project title'
     },
     {
-      isReady: Boolean(clientName.trim() || clientEmail.trim()),
+      isReady: Boolean(clientName.trim()),
       label: 'Client identity'
     },
     {
@@ -195,7 +200,7 @@ export default function HomePage({ config, configLoading, configError }) {
       const payload = await uploadVideo({
         brandAccent,
         brandName,
-        clientEmail,
+        acceptedTerms,
         clientName,
         dueAt,
         file: selectedFile,
@@ -205,6 +210,7 @@ export default function HomePage({ config, configLoading, configError }) {
       });
 
       setUploadPassword('');
+      setAcceptedTerms(false);
       setResult(payload);
     } catch (uploadError) {
       setError(uploadError.message);
@@ -279,6 +285,7 @@ export default function HomePage({ config, configLoading, configError }) {
   function handleFileChange(event) {
     const file = event.target.files?.[0] ?? null;
 
+    setAcceptedTerms(false);
     setSelectedFile(file);
     setError('');
 
@@ -418,13 +425,6 @@ export default function HomePage({ config, configLoading, configError }) {
                   placeholder="Client name"
                   type="text"
                   value={clientName}
-                />
-                <input
-                  className="rounded-[1rem] border border-stone-700 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-500 focus:border-amber-200/40 focus:bg-black/45"
-                  onChange={(event) => setClientEmail(event.target.value)}
-                  placeholder="client@company.com"
-                  type="email"
-                  value={clientEmail}
                 />
                 <input
                   className="rounded-[1rem] border border-stone-700 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-500 focus:border-amber-200/40 focus:bg-black/45"
@@ -578,6 +578,18 @@ export default function HomePage({ config, configLoading, configError }) {
                 </div>
               ) : null}
 
+              <div className="mt-5 space-y-3 text-sm leading-6 text-stone-200">
+                <p>Portfolio evaluation only. Use a sample clip you can share.</p>
+                <label className="flex items-start gap-3">
+                  <input className="mt-1.5" type="checkbox" required checked={acceptedTerms}
+                    onChange={event => setAcceptedTerms(event.target.checked)} />
+                  <span>I have permission to share this video, its audio and the details entered here. I agree to the review terms and have read the privacy notice.</span>
+                </label>
+                <p className="flex gap-4 text-amber-100 underline">
+                  <a target="_blank" rel="noreferrer" href="/terms.html">Review terms</a>
+                  <a target="_blank" rel="noreferrer" href="/privacy.html">Privacy and deletion</a>
+                </p>
+              </div>
               {config?.requiresPassword && (config.uploadsEnabled ? (
                 <label className="mt-4 block text-sm text-stone-300">
                   Studio upload password
@@ -605,69 +617,6 @@ export default function HomePage({ config, configLoading, configError }) {
               <p className="mt-3 text-xs leading-5 text-stone-400">
                 {createShareLinkHint}
               </p>
-
-              {config?.billingConfigured && (
-              <div className="mt-6 rounded-[1.35rem] border border-stone-700/70 bg-stone-950/70 p-5">
-              <div className="flex items-start justify-between gap-4">
-                <div>
-                  <p className="label">Studio plan preview</p>
-                  <p className="mt-3 text-2xl font-semibold text-white">
-                    Stripe test mode. No real payments.
-                  </p>
-                </div>
-                <div className="mono rounded-full border border-amber-300/25 bg-amber-300/10 px-3 py-1.5 text-xs text-amber-100">
-                  ${config?.monthlyPriceUsd ?? 18}/mo
-                </div>
-              </div>
-
-              <div className="mt-4 grid gap-2 text-sm leading-6 text-stone-300">
-                <p>✓ Branded review pages for local businesses.</p>
-                <p>✓ Client notes, frame annotations, approvals, and PDF reports.</p>
-                <p>✓ Stripe Checkout-ready subscription signup.</p>
-              </div>
-
-              <form className="mt-5 space-y-3" onSubmit={handleStartSubscription}>
-                <input
-                  className="w-full rounded-[1rem] border border-stone-700 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-500 focus:border-amber-200/40 focus:bg-black/45"
-                  onChange={(event) => setWorkspaceName(event.target.value)}
-                  placeholder="Workspace / studio name"
-                  type="text"
-                  value={workspaceName}
-                />
-                <input
-                  className="w-full rounded-[1rem] border border-stone-700 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-500 focus:border-amber-200/40 focus:bg-black/45"
-                  onChange={(event) => setBillingEmail(event.target.value)}
-                  placeholder="owner@studio.com"
-                  type="email"
-                  value={billingEmail}
-                />
-
-                {billingError ? (
-                  <div className="rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
-                    {billingError}
-                  </div>
-                ) : null}
-
-                <button
-                  className="inline-flex w-full items-center justify-center rounded-full border border-amber-300/25 bg-amber-300/[0.12] px-5 py-3 text-sm font-semibold text-amber-50 transition hover:bg-amber-300/20 disabled:cursor-not-allowed disabled:opacity-50"
-                  disabled={
-                    billingLoading ||
-                    configLoading ||
-                    !workspaceName.trim() ||
-                    !billingEmail.trim() ||
-                    !config?.billingConfigured
-                  }
-                  type="submit"
-                >
-                  {billingLoading
-                    ? 'Opening Stripe…'
-                    : config?.billingConfigured
-                      ? 'Open test checkout'
-                      : 'Add Stripe keys to enable checkout'}
-                </button>
-              </form>
-              </div>
-              )}
 
               {result ? (
                 <div className="mt-6 rounded-[1.35rem] border border-amber-300/25 bg-amber-300/[0.07] p-5">
@@ -743,6 +692,69 @@ export default function HomePage({ config, configLoading, configError }) {
             </div>
           </div>
         </form>
+              {config?.billingConfigured && (
+              <div className="mt-6 rounded-[1.35rem] border border-stone-700/70 bg-stone-950/70 p-5">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <p className="label">Studio plan preview</p>
+                  <p className="mt-3 text-2xl font-semibold text-white">
+                    Developer sandbox. Use fictitious test details only. Stripe receives the test email and workspace name.
+                  </p>
+                </div>
+                <div className="mono rounded-full border border-amber-300/25 bg-amber-300/10 px-3 py-1.5 text-xs text-amber-100">
+                  ${config?.monthlyPriceUsd ?? 18}/mo
+                </div>
+              </div>
+
+              <div className="mt-4 grid gap-2 text-sm leading-6 text-stone-300">
+                <p>✓ Branded review pages for local businesses.</p>
+                <p>✓ Client notes, frame annotations, approvals, and PDF reports.</p>
+                <p>✓ Stripe Checkout-ready subscription signup.</p>
+              </div>
+
+              <form className="mt-5 space-y-3" onSubmit={handleStartSubscription}>
+                <input
+                  className="w-full rounded-[1rem] border border-stone-700 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-500 focus:border-amber-200/40 focus:bg-black/45"
+                  onChange={(event) => setWorkspaceName(event.target.value)}
+                  placeholder="Workspace / studio name"
+                  type="text"
+                  value={workspaceName}
+                />
+                <input
+                  className="w-full rounded-[1rem] border border-stone-700 bg-black/30 px-4 py-3 text-sm text-white outline-none transition placeholder:text-stone-500 focus:border-amber-200/40 focus:bg-black/45"
+                  onChange={(event) => setBillingEmail(event.target.value)}
+                  placeholder="test@example.com"
+                  type="email"
+                  value={billingEmail}
+                />
+
+                {billingError ? (
+                  <div className="rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
+                    {billingError}
+                  </div>
+                ) : null}
+
+                <button
+                  className="inline-flex w-full items-center justify-center rounded-full border border-amber-300/25 bg-amber-300/[0.12] px-5 py-3 text-sm font-semibold text-amber-50 transition hover:bg-amber-300/20 disabled:cursor-not-allowed disabled:opacity-50"
+                  disabled={
+                    billingLoading ||
+                    configLoading ||
+                    !workspaceName.trim() ||
+                    !billingEmail.trim() ||
+                    !config?.billingConfigured
+                  }
+                  type="submit"
+                >
+                  {billingLoading
+                    ? 'Opening Stripe…'
+                    : config?.billingConfigured
+                      ? 'Open test checkout'
+                      : 'Add Stripe keys to enable checkout'}
+                </button>
+              </form>
+              </div>
+              )}
+
       </div>
     </AppShell>
   );

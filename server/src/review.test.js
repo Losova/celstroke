@@ -24,7 +24,7 @@ const api = request(app);
 const header = Buffer.from('000000186674797069736F6D0000000069736F6D61766331', 'hex');
 
 async function upload() {
-  const result = await api.post('/api/uploads').set('Origin', origin)
+  const result = await api.post('/api/uploads').set('X-Upload-Terms', '2026-12-13').set('Origin', origin)
     .field('clientEmail', 'test@example.org')
     .attach('video', header, 'test.mp4').expect(201);
   return result.body;
@@ -41,7 +41,9 @@ test('desktop origin can upload and private fields stay in the owner view', asyn
   assert.match(guest.headers['cache-control'], /no-store/);
   const owner = await api.get(url).set('X-Owner-Token', ownerToken).expect(200);
   assert.equal(owner.body.project.isOwner, true);
-  assert.equal(owner.body.project.clientEmail, 'test@example.org');
+  assert.equal(owner.body.project.clientEmail, undefined);
+  assert.equal(guest.body.project.originalFilename, undefined);
+  assert.equal(owner.body.project.originalFilename, 'test.mp4');
   assert.equal(owner.body.project.ownerToken, undefined);
 });
 
@@ -52,8 +54,8 @@ test('local playback supports seeking and only serves video files', async () => 
 });
 
 test('unsupported formats return a client error', async () => {
-  await api.post('/api/uploads').attach('video', Buffer.from('test'), 'test.txt').expect(400);
-  await api.post('/api/uploads').attach('video', Buffer.alloc(0), 'test.mp4').expect(400);
+  await api.post('/api/uploads').set('X-Upload-Terms', '2026-12-13').attach('video', Buffer.from('test'), 'test.txt').expect(400);
+  await api.post('/api/uploads').set('X-Upload-Terms', '2026-12-13').attach('video', Buffer.alloc(0), 'test.mp4').expect(400);
 });
 
 test('reviewers can approve but only the owner can change final delivery', async () => {
@@ -109,6 +111,25 @@ test('live billing remains off until fulfillment exists', () => {
   assert.equal(isStripeConfigured({ stripeSecretKey: 'live', stripePriceId: 'sample' }), false);
 });
 
+test('expired reviews expose only deletion controls to the verified owner', async () => {
+  const id = randomUUID();
+  const token = randomUUID();
+  const events = [];
+  const expired = request(createApp({ services: {
+    getProjectByShareId: async () => ({ linkExpiresAt: '2000-01-01T00:00:00Z' }),
+    getProjectWithOwnerTokenByShareId: async () => ({ ownerToken: token }),
+    deleteStoredVideo: async () => events.push('video'),
+    deleteReviewRecords: async () => events.push('records')
+  } }));
+  const url = '/api/projects/' + id;
+  await expired.get(url).expect(404);
+  await expired.get(url).set('X-Owner-Token', randomUUID()).expect(404);
+  const owner = await expired.get(url).set('X-Owner-Token', token).expect(200);
+  assert.deepEqual(owner.body.project, { shareId: id, expired: true, isOwner: true });
+  await expired.delete(url).set('X-Owner-Token', token).expect(204);
+  assert.deepEqual(events, ['video','records']);
+});
+
 test('a hosted studio requires a separate upload password before processing files', async () => {
   const password = randomUUID();
   const studio = request(createApp({ runtimeConfig: {
@@ -118,6 +139,39 @@ test('a hosted studio requires a separate upload password before processing file
   assert.equal(result.body.requiresPassword, true);
   assert.equal(result.text.includes(password), false);
   await studio.post('/api/uploads').expect(403);
-  await studio.post('/api/uploads').set('X-Upload-Password', password)
+  await studio.post('/api/uploads').set('X-Upload-Password', password).set('X-Upload-Terms', '2026-12-13')
     .attach('video', header, 'test.mp4').expect(201);
+});
+
+test('upload requires the current rights acknowledgement', async () => {
+  const response = await api.post('/api/uploads').expect(400);
+  assert.match(response.body.message, /sharing rights/);
+});
+
+test('the preview disables checkout and requires permission for remote translation', async () => {
+  const { shareId, ownerToken } = await upload();
+  const preview = request(createApp({ runtimeConfig: {
+    ...config, openaiApiKey: 'unused', stripeSecretKey: 'sk_test_example',
+    stripePriceId: 'sample', billingSandbox: false
+  } }));
+  await preview.post('/api/billing/checkout').expect(404);
+  await preview.post('/api/videos/' + shareId + '/notes/' + randomUUID() + '/translation')
+    .set('X-Owner-Token', ownerToken).expect(400);
+});
+
+test('only an owner can delete a review, including its feedback and video', async () => {
+  const { project, shareId, ownerToken } = await upload();
+  const other = await upload();
+  const url = '/api/projects/' + shareId;
+  await api.post('/api/videos/' + shareId + '/notes')
+    .send({ timestampSeconds: 0, sessionId: 'tester', noteText: 'Remove this' }).expect(201);
+  await api.delete(url).expect(401);
+  await api.delete(url).set('X-Owner-Token', other.ownerToken).expect(403);
+  await api.delete(url).set('X-Owner-Token', ownerToken).expect(204);
+  await api.get(url).expect(404);
+  await api.get(new URL(project.playbackUrl).pathname).expect(404);
+  const store = await import('./localStore.js');
+  assert.deepEqual(await store.listTimestampedNotes(shareId), []);
+  assert.equal(await store.getStoredVideo(shareId), null);
+  await api.get('/api/projects/' + other.shareId).expect(200);
 });

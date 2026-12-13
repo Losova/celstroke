@@ -24,6 +24,7 @@ import {
   createVideoAnnotation,
   deleteVideoAnnotation,
   deleteStoredVideo,
+  deleteReviewRecords,
   getProjectByShareId,
   getProjectWithOwnerTokenByShareId,
   getStoredVideo,
@@ -58,6 +59,7 @@ const supabaseServices = {
   createVideoAnnotation,
   deleteVideoAnnotation,
   deleteStoredVideo,
+  deleteReviewRecords,
   getProjectByShareId,
   getProjectWithOwnerTokenByShareId,
   getStoredVideo,
@@ -97,9 +99,10 @@ export function buildPlaybackUrl(playbackPath, runtimeConfig = config) {
 }
 
 export function buildProjectResponse(project, request, runtimeConfig = config) {
-  const { ownerToken, clientEmail, workspaceId, ...safeProject } = project;
+  const { ownerToken, clientEmail, originalFilename, workspaceId, ...safeProject } = project;
   if (ownerToken && getOwnerTokenFromRequest(request) === ownerToken) {
-    safeProject.clientEmail = clientEmail;
+    safeProject.originalFilename = originalFilename;
+    if (clientEmail) safeProject.clientEmail = clientEmail;
   }
 
   return {
@@ -185,16 +188,6 @@ function normalizeOptionalText(value, maxLength = MAX_CLIENT_FIELD_LENGTH) {
   return normalized.slice(0, maxLength);
 }
 
-function normalizeOptionalEmail(value) {
-  const normalized = normalizeOptionalText(value, MAX_CLIENT_FIELD_LENGTH);
-
-  if (!normalized) {
-    return null;
-  }
-
-  return isValidEmail(normalized) ? normalized : null;
-}
-
 function normalizeBrandAccent(value) {
   if (typeof value !== 'string') {
     return '#d6a15f';
@@ -259,8 +252,8 @@ export function createApp({
     contentSecurityPolicy: {
       directives: {
         'media-src': ["'self'", 'blob:', ...(local ? [] : [new URL(runtimeConfig.supabaseUrl).origin])],
-        'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-        'font-src': ["'self'", 'https://fonts.gstatic.com', 'data:'],
+        'style-src': ["'self'", "'unsafe-inline'"],
+        'font-src': ["'self'", 'data:'],
         'upgrade-insecure-requests': null,
         'frame-ancestors': ["'none'"]
       }
@@ -282,7 +275,7 @@ export function createApp({
     cors({
       origin: [...allowedOrigins],
       methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-      allowedHeaders: ['Content-Type', 'X-Owner-Token', 'X-Upload-Password']
+      allowedHeaders: ['Content-Type', 'X-Owner-Token', 'X-Upload-Password', 'X-Upload-Terms', 'X-Translation-Consent']
     })
   );
 
@@ -290,6 +283,7 @@ export function createApp({
     '/api/billing/webhook',
     express.raw({ type: 'application/json' }),
     (request, response, next) => {
+      if (!isStripeConfigured(runtimeConfig)) return response.sendStatus(404);
       const signature = request.get('stripe-signature');
 
       if (!signature) {
@@ -424,6 +418,7 @@ export function createApp({
   });
 
   app.post('/api/billing/checkout', billingLimiter, async (request, response, next) => {
+    if (!isStripeConfigured(runtimeConfig)) return response.sendStatus(404);
     const { email, workspaceName } = request.body ?? {};
 
     if (!isValidEmail(email)) {
@@ -438,12 +433,6 @@ export function createApp({
       return response
         .status(400)
         .json({ message: `Workspace names cannot exceed ${MAX_WORKSPACE_NAME_LENGTH} characters.` });
-    }
-
-    if (!isStripeConfigured(runtimeConfig)) {
-      return response
-        .status(503)
-        .json({ message: 'Stripe billing is not configured yet.' });
     }
 
     try {
@@ -464,7 +453,16 @@ export function createApp({
   app.param('shareId', async (request, response, next, shareId) => {
     if (!isValidUUID(shareId)) return response.status(400).json({ message: 'Invalid share ID format.' });
     const project = await loadReview(shareId);
-    if (!project || isExpired(project)) {
+    const deletingReview = request.method === 'DELETE' && request.route.path === '/api/projects/:shareId';
+    if (project && isExpired(project) && !deletingReview &&
+        request.method === 'GET' && request.route.path === '/api/projects/:shareId' &&
+        getOwnerTokenFromRequest(request)) {
+      const owner = await services.getProjectWithOwnerTokenByShareId(shareId);
+      if (owner?.ownerToken === getOwnerTokenFromRequest(request)) {
+        return response.json({ project: { shareId, isOwner: true, expired: true } });
+      }
+    }
+    if (!project || (isExpired(project) && !deletingReview)) {
       return response.status(404).json({ message: 'Review unavailable.' });
     }
     request.review = project;
@@ -554,6 +552,14 @@ export function createApp({
       next(error);
     }
   }
+
+  app.delete('/api/projects/:shareId', requireOwnerProject, async (request, response) => {
+    const { shareId } = request.params;
+    // Keep the owner record until the file and feedback are gone so partial failures can be retried.
+    await services.deleteStoredVideo(shareId);
+    await services.deleteReviewRecords(shareId);
+    response.sendStatus(204);
+  });
 
   app.get('/api/videos/:shareId', (request, response) => {
     response.json(buildProjectResponse(request.review, request, runtimeConfig));
@@ -746,6 +752,9 @@ export function createApp({
         return response.status(400).json({ message: 'Invalid note ID format.' });
       }
 
+      if (runtimeConfig.openaiApiKey && request.get('X-Translation-Consent') !== 'confirmed') {
+        return response.status(400).json({ message: 'Confirm permission to send this note to OpenAI.' });
+      }
       const notes = await services.listTimestampedNotes(request.params.shareId);
       const saved = notes.find(note => note.id === request.params.noteId);
       if (!saved) return response.status(404).json({ message: 'Note not found.' });
@@ -790,7 +799,14 @@ export function createApp({
     }
   );
 
-  app.post('/api/uploads', uploadLimiter, authorizeUpload, upload.single('video'), async (request, response, next) => {
+  function requireRights(request, response, next) {
+    if (request.get('X-Upload-Terms') !== '2026-12-13') {
+      return response.status(400).json({ message: 'Confirm your sharing rights and accept the current terms before uploading.' });
+    }
+    next();
+  }
+
+  app.post('/api/uploads', uploadLimiter, authorizeUpload, requireRights, upload.single('video'), async (request, response, next) => {
     if (!request.file) {
       return response.status(400).json({ message: 'Attach an MP4 file before uploading.' });
     }
@@ -803,7 +819,7 @@ export function createApp({
     );
     const brandAccent = normalizeBrandAccent(request.body?.brandAccent);
     const brandName = normalizeOptionalText(request.body?.brandName);
-    const clientEmail = normalizeOptionalEmail(request.body?.clientEmail);
+    const clientEmail = null;
     const clientName = normalizeOptionalText(request.body?.clientName);
     const dueAt =
       typeof request.body?.dueAt === 'string' && request.body.dueAt.trim()

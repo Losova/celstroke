@@ -9,13 +9,14 @@ export default function AnnotationPlayer({
   annotationBucketMs,
   isOwner,
   openAiConfigured,
+  remoteTranslation,
   ownerToken,
   shareId,
   shareUrl,
   videoUrl
 }) {
   const [sessionId] = useState(() => getOrCreateReviewSessionId());
-  const reviewData = useReviewData({ ownerToken, shareId });
+  const reviewData = useReviewData({ ownerToken, shareId, remoteTranslation });
   const annotationCanvas = useAnnotationCanvas({
     annotationBucketMs,
     annotations: reviewData.annotations,

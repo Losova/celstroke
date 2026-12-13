@@ -44,12 +44,18 @@ export default function AppShell({
           <div className="mt-8 flex items-center justify-between rounded-[1.35rem] border border-stone-700/70 bg-stone-950/70 px-5 py-4">
             <div>
               <p className="label">Pipeline</p>
-              <p className="mt-2 text-sm text-stone-300">Supabase storage, Express delivery, React review link.</p>
+              <p className="mt-2 text-sm text-stone-300">Celstroke portfolio preview · No paid subscription</p>
             </div>
             <div className="mono rounded-full border border-stone-700 px-3 py-2 text-xs text-stone-400">
               MP4
             </div>
           </div>
+          <nav aria-label="Legal" className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm text-stone-300 underline">
+            <a href="/privacy.html" target="_blank" rel="noreferrer">Privacy</a>
+            <a href="/terms.html" target="_blank" rel="noreferrer">Terms</a>
+            <a href="/license.txt" target="_blank" rel="noreferrer">License</a>
+            <a href="/notices.txt" target="_blank" rel="noreferrer">Third party notices</a>
+          </nav>
         </aside>
         <main className="flex min-w-0 flex-1 flex-col">{children}</main>
       </div>

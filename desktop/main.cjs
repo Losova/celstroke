@@ -75,6 +75,19 @@ function createWindow(serverUrl) {
   });
 
   const origin = new URL(serverUrl).origin;
+  function openStudioContact(event, url) {
+    if (url === 'https://www.duatrealmstudio.com/contact') {
+      event.preventDefault();
+      void shell.openExternal(url);
+    }
+  }
+  window.webContents.on('did-create-window', child => {
+    child.webContents.on('will-navigate', (event, url) => {
+      openStudioContact(event, url);
+      if (new URL(url).origin !== origin) event.preventDefault();
+    });
+  });
+  window.webContents.on('will-navigate', openStudioContact);
   window.webContents.on('will-navigate', (event, url) => {
     if (new URL(url).origin !== origin) event.preventDefault();
   });

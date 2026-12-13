@@ -2,6 +2,12 @@
 
 Celstroke is a React + Express review app for animation teams. Animators can upload an MP4, get a shareable review link, collect timestamped notes and frame annotations, translate vague feedback into actionable creative direction, and export a clean PDF report.
 
+## Portfolio evaluation
+
+[License](LICENSE) · [Terms](client/public/terms.html) · [Privacy](client/public/privacy.html) · [Contact Duat Realm Studio](https://www.duatrealmstudio.com/contact)
+
+Use authorized sample material. The app asks for confirmation before upload and before sending a note to OpenAI. Owners can permanently delete the active review below the player. A PDF export is a separate copy. The root build and development scripts generate the license and third party notices from the installed packages.
+
 ## Stack
 
 - React + Vite in `client/`
@@ -11,7 +17,7 @@ Celstroke is a React + Express review app for animation teams. Animators can upl
 - Fabric.js for the annotation overlay
 - Tailwind CSS for the dark review UI
 - OpenAI GPT-4o for AI note translation
-- Stripe Checkout preview using test keys only
+- Optional local developer checkout with test keys only
 - jsPDF for client-side report export
 
 ## Environment For Hosted Mode
@@ -36,7 +42,7 @@ Use Node 24. For hosted deployments, set `STORAGE_MODE=supabase`, set `APP_BASE_
 
 New video buckets are private. Before deploying over an existing installation, confirm that playback works through the signing route, then make the existing `translate-videos` bucket private and review its access policies. The code does not change existing bucket permissions. Old direct public URLs may remain accessible until storage and cache settings are addressed. Review links are bearer links. A guest decision does not verify identity. Save owner links securely. They are no longer recovered from browser storage.
 
-Checkout accepts Stripe test keys only. Live subscriptions require account provisioning, verified payment fulfillment, clear recurring terms and a cancellation flow. See [deployment review](SECURITY.md).
+Checkout is disabled in the desktop app and in production. A local developer can opt into test checkout with `NODE_ENV=development`, `CELSTROKE_TEST_CHECKOUT=true` and Stripe test credentials. Use fictitious data only. Live subscriptions require account provisioning, verified payment fulfillment, clear recurring terms and a cancellation flow. See [deployment review](SECURITY.md).
 
 ## Database Setup For Hosted Mode
 
@@ -75,7 +81,7 @@ npm run dev
 - Upload an MP4 and create a named project with a shareable review URL
 - Generate a separate animator owner workspace URL for report export, AI translation, and annotation cleanup
 - Preview Stripe Checkout in test mode
-- Store client names, client emails, brand names, accent colors, review deadlines, approval statuses, and version labels
+- Store optional client names, brand names, accent colors, review deadlines, approval statuses, and version labels
 - Mark reviews as changes requested, approved, or final delivered
 - Load a clean viewer page with Supabase-backed playback
 - Draw pen, circle, and arrow annotations while the video is paused

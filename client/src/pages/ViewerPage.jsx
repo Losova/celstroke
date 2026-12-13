@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import AppShell from '../components/AppShell.jsx';
 import {
+  deleteReview,
   fetchAnnotations,
   fetchNotes,
   fetchProject,
@@ -57,6 +58,8 @@ export default function ViewerPage({ config, configError, configLoading }) {
   const [isOwner, setIsOwner] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [statusSaving, setStatusSaving] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -75,6 +78,9 @@ export default function ViewerPage({ config, configError, configLoading }) {
       }
 
       setLoading(true);
+      setIsOwner(false);
+      setProject(null);
+      setDeleteError('');
       setError('');
 
       try {
@@ -112,6 +118,21 @@ export default function ViewerPage({ config, configError, configLoading }) {
       isMounted = false;
     };
   }, [config, configError, configLoading, ownerTokenParam, shareId]);
+
+  async function handleDelete() {
+    if (!isOwner || deleting || !window.confirm(
+      'Permanently delete this review, its video, notes, translations and drawings? This cannot be undone. Exported copies and backups may remain.'
+    )) return;
+    setDeleting(true);
+    setDeleteError('');
+    try {
+      await deleteReview(shareId, ownerToken);
+      window.location.replace('/');
+    } catch {
+      setDeleteError('Deletion could not be confirmed. Some items may already be gone. Retry or contact the studio.');
+      setDeleting(false);
+    }
+  }
 
   async function handleExportReport() {
     if (!isOwner || !shareId) {
@@ -209,7 +230,7 @@ export default function ViewerPage({ config, configError, configLoading }) {
               </span>
             </div>
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
+          {!project?.expired && <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
             <button
               className="inline-flex items-center justify-center rounded-full border border-rose-300/25 bg-rose-300/[0.08] px-4 py-2 text-sm font-medium text-rose-100 transition hover:border-rose-200/40 hover:bg-rose-300/[0.14] disabled:opacity-60"
               disabled={loading || Boolean(statusSaving) || (!isOwner && projectStatus === 'final_delivered')}
@@ -252,11 +273,13 @@ export default function ViewerPage({ config, configError, configLoading }) {
             >
               Upload another clip
             </Link>
-          </div>
+          </div>}
         </div>
 
         <p className="text-sm text-stone-300">
-          Anyone with this review link can read notes and mark a decision. Avoid confidential details.
+          Anyone with this link can read notes and mark a decision. Only share authorized feedback.
+          By contributing, you agree to the <a className="underline" href="/terms.html" target="_blank" rel="noreferrer">review terms</a>.
+          See <a className="underline" href="/privacy.html" target="_blank" rel="noreferrer">privacy and deletion</a>.
           {config?.remoteTranslation
             ? ' The owner can send a note to OpenAI for translation.'
             : ' Translation, when available, runs locally on the server.'}
@@ -284,7 +307,9 @@ export default function ViewerPage({ config, configError, configLoading }) {
 
         {!loading && !error ? (
           <div className="grid gap-6">
-            <Suspense
+            {project?.expired ? (
+              <p>This review has expired. You can still delete the stored review as its owner.</p>
+            ) : <Suspense
               fallback={
                 <div className="rounded-[1.75rem] border border-white/10 bg-black/20 px-6 py-24 text-center">
                   <p className="label">Loading</p>
@@ -295,13 +320,22 @@ export default function ViewerPage({ config, configError, configLoading }) {
               <AnnotationPlayer
                 annotationBucketMs={config?.annotationBucketMs ?? 250}
                 isOwner={isOwner}
+                remoteTranslation={config?.remoteTranslation}
                 openAiConfigured={config?.openAiConfigured ?? false}
                 ownerToken={ownerToken}
                 shareId={shareId}
                 shareUrl={shareUrl}
                 videoUrl={videoUrl}
               />
-            </Suspense>
+            </Suspense>}
+            {isOwner && (
+              <div className="border-t border-stone-800 pt-5 text-sm">
+                <button className="text-rose-300 underline" type="button" disabled={deleting} onClick={handleDelete}>
+                  {deleting ? 'Deleting…' : 'Delete review permanently'}
+                </button>
+                {deleteError && <p role="alert">{deleteError}</p>}
+              </div>
+            )}
           </div>
         ) : null}
       </div>

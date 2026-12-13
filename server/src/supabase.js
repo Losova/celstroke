@@ -603,3 +603,14 @@ export async function updateTimestampedNoteTranslation({
 
   return mapTimestampedNoteRecord(data);
 }
+
+export async function deleteReviewRecords(shareId) {
+  requireSupabaseConfiguration();
+  // Remove only records scoped to this review. The project remains available for retries until last.
+  for (const table of ['project_invites', 'project_activity', 'project_tasks',
+    'project_versions', ANNOTATIONS_TABLE, TIMESTAMPED_NOTES_TABLE, PROJECTS_TABLE]) {
+    const { error } = await adminSupabase.from(table).delete().eq('share_id', shareId);
+    if (error && table.startsWith('project_') && ['PGRST205', '42P01'].includes(error.code)) continue;
+    if (error) throw new Error('Unable to remove review records.');
+  }
+}

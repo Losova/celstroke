@@ -11,10 +11,10 @@
 
 ## Before commercial release
 
-* Publish the operator's privacy and deletion contact, retention schedule and terms for uploads. Address permissions for client work, confidential material and third party content. Keep only necessary contact data. Establish a tested deletion process for stored files, project records, feedback and backups. There is no automatic purge.
-* Hosted storage uses Supabase. When a server OpenAI key is configured, translating a saved note sends its text to OpenAI. The request sets `store: false`. Verify provider retention and contract terms separately. The browser also loads Google Fonts. Review these services with clients before using sensitive material.
+* The preview includes privacy and terms pages with a studio contact link. Active reviews remain until deleted. Before commercial deployment set a retention schedule for the actual operator and providers. Address permissions for client work, confidential material and third party content. Keep only necessary contact data. The owner deletion control covers active review data. Verify deletion on the deployed database and separately handle logs, copies and backups. There is no automatic purge.
+* Hosted storage uses Supabase. When a server OpenAI key is configured, translating a saved note sends its text to OpenAI. The request sets `store: false`. Verify provider retention and contract terms separately. Review these services with clients before using sensitive material.
 * Stripe is restricted to test checkout. Verify existing subscriptions separately. Implement account entitlements, webhook processing, cancellation, renewal terms, price verification and consent records before taking payments.
-* Choose distribution terms for the app and review third party notices for the actual web bundle and packaged desktop releases, including Electron. Public source visibility alone does not grant a general open source license.
+* The repository uses a portfolio evaluation license. Review third party notices for the actual web bundle and packaged desktop releases, including Electron. Public source visibility alone does not grant a general open source license.
 * Run `npm ci`, `npm test`, `npm run build`, `npm audit --omit=dev` and `npm audit`. Review outstanding packaging advisories and run all three platform builds. Test actual installed builds with disposable data before distribution.
 
 Report sensitive issues privately to the operator. Never post client media, tokens, passwords or API keys in a public issue.

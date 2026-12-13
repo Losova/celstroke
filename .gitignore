@@ -16,3 +16,6 @@ server/.DS_Store
 server/uploads/*
 !server/uploads/.gitkeep
 server/data
+
+client/public/notices.txt
+client/public/license.txt
