@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: reframe-demo
+    name: celstroke-demo
     env: node
     plan: free
     buildCommand: npm ci --include=dev && npm run build
