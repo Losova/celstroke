@@ -1,134 +1,77 @@
-import { Component, lazy, Suspense, useEffect, useState } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Component, useState, useEffect } from 'react';
+import { Routes, Route, Navigate, Link, useLocation } from 'react-router-dom';
+import Preview from './pages/Preview.jsx';
+import HomePage from './pages/HomePage.jsx';
+import ViewerPage from './pages/ViewerPage.jsx';
 import { fetchAppConfig } from './lib/api.js';
+import AppShell from './components/AppShell.jsx';
 
-const HomePage = lazy(() => import('./pages/HomePage.jsx'));
-const ViewerPage = lazy(() => import('./pages/ViewerPage.jsx'));
-
-function RouteFallback() {
-  return (
-    <div className="flex min-h-screen items-center justify-center px-6">
-      <div className="panel w-full max-w-xl p-8 text-center">
-        <p className="label">Loading</p>
-        <p className="mt-3 text-lg text-slate-200">Preparing the review workspace…</p>
-      </div>
-    </div>
-  );
-}
-
-class AppErrorBoundary extends Component {
-  constructor(props) {
-    super(props);
-    this.state = {
-      error: null
-    };
+class Boundary extends Component {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
   }
-
-  static getDerivedStateFromError(error) {
-    return {
-      error
-    };
-  }
-
   render() {
-    if (this.state.error) {
-      return (
-        <div className="flex min-h-screen items-center justify-center px-6">
-          <div className="panel w-full max-w-xl p-8 text-center">
-            <p className="label text-amber-100">Celstroke</p>
-            <h1 className="mt-4 text-2xl font-semibold text-white">
-              The app hit a loading issue.
-            </h1>
-            <p className="mt-3 text-sm leading-7 text-stone-300">
-              Hard refresh the page. If it still appears, check the deploy logs
-              or send this message:
-            </p>
-            <pre className="mt-5 overflow-x-auto rounded-2xl border border-rose-400/25 bg-rose-500/10 p-4 text-left text-xs leading-6 text-rose-100">
-              {this.state.error.message}
-            </pre>
-          </div>
-        </div>
-      );
-    }
-
-    return this.props.children;
+    return this.state.failed ? (
+      <div className="setup">
+        <h1>We couldn’t open this review.</h1>
+        <p>Check your connection and the review link.</p>
+        <button className="btn" onClick={() => location.reload()}>
+          Reload
+        </button>
+      </div>
+    ) : (
+      this.props.children
+    );
   }
 }
-
+const standalone = import.meta.env.VITE_PORTFOLIO === 'true';
 export default function App() {
-  const [config, setConfig] = useState(null);
-  const [configError, setConfigError] = useState('');
-  const [configLoading, setConfigLoading] = useState(true);
-
+  const [config, setConfig] = useState(null),
+    [error, setError] = useState('');
+  const location = useLocation();
   useEffect(() => {
-    let isMounted = true;
-
-    async function loadConfig() {
-      try {
-        const data = await fetchAppConfig();
-
-        if (!isMounted) {
-          return;
-        }
-
-        setConfig(data);
-      } catch (error) {
-        if (!isMounted) {
-          return;
-        }
-
-        setConfigError(error.message);
-      } finally {
-        if (isMounted) {
-          setConfigLoading(false);
-        }
-      }
-    }
-
-    loadConfig();
-
-    return () => {
-      isMounted = false;
-    };
+    if (standalone) return;
+    fetchAppConfig()
+      .then(setConfig)
+      .catch(() =>
+        setError(
+          'Studio service unavailable. Check your connection and reload.'
+        )
+      );
   }, []);
-
+  if (standalone)
+    return (
+      <Boundary>
+        <Preview />
+      </Boundary>
+    );
+  if (!config)
+    return (
+      <AppShell>
+        <section className="setup" role="status">
+          {error || 'Opening Celstroke…'}
+          {error && (
+            <button className="btn" onClick={() => window.location.reload()}>
+              Retry
+            </button>
+          )}
+        </section>
+      </AppShell>
+    );
+  const preview = <Preview canUpload={config.uploadsEnabled} />;
+  const start = config.uploadsEnabled ? <HomePage config={config} /> : preview;
+  const viewer = <ViewerPage key={location.key} config={config} />;
   return (
-    <AppErrorBoundary>
-      <Suspense fallback={<RouteFallback />}>
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <HomePage
-                config={config}
-                configError={configError}
-                configLoading={configLoading}
-              />
-            }
-          />
-          <Route
-            path="/v/:shareId"
-            element={
-              <ViewerPage
-                config={config}
-                configError={configError}
-                configLoading={configLoading}
-              />
-            }
-          />
-          <Route
-            path="/o/:shareId/:ownerToken?"
-            element={
-              <ViewerPage
-                config={config}
-                configError={configError}
-                configLoading={configLoading}
-              />
-            }
-          />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </Suspense>
-    </AppErrorBoundary>
+    <Boundary key={location.key}>
+      <Routes>
+        <Route path="/" element={start} />
+        <Route path="/new" element={start} />
+        <Route path="/sample" element={preview} />
+        <Route path="/v/:shareId" element={viewer} />
+        <Route path="/o/:shareId/:ownerToken?" element={viewer} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Boundary>
   );
 }

@@ -7,10 +7,7 @@ import {
   saveNote,
   translateNote
 } from '../lib/api.js';
-import {
-  mergeAnnotations,
-  mergeNotes
-} from '../lib/time.js';
+import { mergeAnnotations, mergeNotes } from '../lib/time.js';
 
 export function useReviewData({ ownerToken = '', shareId, remoteTranslation }) {
   const [annotations, setAnnotations] = useState([]);
@@ -29,6 +26,7 @@ export function useReviewData({ ownerToken = '', shareId, remoteTranslation }) {
   const [noteTranslationError, setNoteTranslationError] = useState('');
 
   useEffect(() => {
+    if (!shareId) return;
     let isMounted = true;
 
     async function loadAnnotations() {
@@ -44,7 +42,9 @@ export function useReviewData({ ownerToken = '', shareId, remoteTranslation }) {
         }
 
         startTransition(() => {
-          setAnnotations(current => mergeAnnotations(nextAnnotations, current));
+          setAnnotations((current) =>
+            mergeAnnotations(nextAnnotations, current)
+          );
         });
       } catch (error) {
         if (!isMounted) {
@@ -67,6 +67,7 @@ export function useReviewData({ ownerToken = '', shareId, remoteTranslation }) {
   }, [shareId]);
 
   useEffect(() => {
+    if (!shareId) return;
     let isMounted = true;
 
     async function loadNotes() {
@@ -82,7 +83,7 @@ export function useReviewData({ ownerToken = '', shareId, remoteTranslation }) {
         }
 
         startTransition(() => {
-          setNotes(current => mergeNotes(nextNotes, current));
+          setNotes((current) => mergeNotes(nextNotes, current));
         });
       } catch (error) {
         if (!isMounted) {
@@ -128,7 +129,9 @@ export function useReviewData({ ownerToken = '', shareId, remoteTranslation }) {
 
   async function removeAnnotation(annotationId) {
     if (!ownerToken) {
-      setAnnotationDeleteError('Only the animator owner view can delete annotations.');
+      setAnnotationDeleteError(
+        'Only the animator owner view can delete annotations.'
+      );
       return;
     }
 
@@ -140,7 +143,9 @@ export function useReviewData({ ownerToken = '', shareId, remoteTranslation }) {
 
       startTransition(() => {
         setAnnotations((currentAnnotations) =>
-          currentAnnotations.filter((annotation) => annotation.id !== annotationId)
+          currentAnnotations.filter(
+            (annotation) => annotation.id !== annotationId
+          )
         );
       });
     } catch (error) {
@@ -172,9 +177,13 @@ export function useReviewData({ ownerToken = '', shareId, remoteTranslation }) {
   }
 
   async function translateReviewNote(note) {
-    if (remoteTranslation && !window.confirm(
-      'Send this note to OpenAI? Confirm you have permission to share its text. The translation will be visible to anyone with this review link.'
-    )) return;
+    if (
+      remoteTranslation &&
+      !window.confirm(
+        'Send this note to OpenAI? Confirm you have permission to share its text. The translation will be visible to anyone with this review link.'
+      )
+    )
+      return;
     setNoteTranslationError('');
     setTranslatingNoteId(note.id);
 

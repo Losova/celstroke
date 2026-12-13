@@ -1,220 +1,88 @@
 import { jsPDF } from 'jspdf';
-import { formatTimestampBadge } from './time.js';
+import { formatTimestampMs, sortAnnotations } from './time.js';
 
-const PAGE_MARGIN_X = 48;
-const PAGE_MARGIN_Y = 52;
-const LINE_HEIGHT = 16;
-const CARD_PADDING = 14;
-const CARD_WIDTH = 515;
+function clean(value) {
+  return typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '';
+}
 
-function cleanText(value, fallback = '') {
-  if (typeof value !== 'string') {
-    return fallback;
+export function downloadProjectReport({ annotations, notes, project }) {
+  const doc = new jsPDF({ format: 'letter', unit: 'pt' });
+  const title = clean(project?.title) || 'Untitled review';
+  doc.setProperties({ title, creator: 'Celstroke' });
+  let y = 0;
+  function page() {
+    if (y) doc.addPage();
+    doc.setFillColor(205, 245, 123).rect(48, 36, 13, 13, 'F');
+    doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(29, 34, 30);
+    doc.text('CELSTROKE    /    REVIEW NOTES', 70, 47);
+    doc.setFont('helvetica', 'normal').setFontSize(10);
+    doc.text(
+      new Date().toLocaleDateString('en-US', { dateStyle: 'medium' }),
+      564,
+      47,
+      { align: 'right' }
+    );
+    doc.setDrawColor(192, 198, 190).line(48, 63, 564, 63);
+    y = 94;
   }
-
-  return value.replace(/\s+/g, ' ').trim() || fallback;
-}
-
-function addWrappedText(doc, text, x, y, width) {
-  const lines = doc.splitTextToSize(text, width);
-  doc.text(lines, x, y);
-  return y + lines.length * LINE_HEIGHT;
-}
-
-function ensurePageSpace(doc, y, neededHeight) {
-  const pageHeight = doc.internal.pageSize.getHeight();
-
-  if (y + neededHeight <= pageHeight - PAGE_MARGIN_Y) {
-    return y;
+  function space(height) {
+    if (y + height > 732) page();
   }
-
-  doc.addPage();
-  return PAGE_MARGIN_Y;
-}
-
-function drawCard(doc, y, height) {
-  doc.setDrawColor(51, 65, 85);
-  doc.setFillColor(15, 23, 42);
-  doc.roundedRect(PAGE_MARGIN_X, y, CARD_WIDTH, height, 12, 12, 'FD');
-}
-
-function buildReportFilename(projectTitle) {
-  const slug = cleanText(projectTitle, 'translate-report')
+  function write(text, size = 11, bold = false, indent = 0) {
+    const font = () =>
+      doc.setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(size);
+    for (const line of font().splitTextToSize(text, 514 - indent)) {
+      space(size + 5);
+      font().text(line, 48 + indent, y);
+      y += size + 5;
+    }
+  }
+  page();
+  write(title, 22, true);
+  write(notes.length + ' notes    /    ' + annotations.length + ' drawings');
+  y += 14;
+  for (const note of [...notes].sort(
+    (a, b) => a.timestampSeconds - b.timestampSeconds
+  )) {
+    space(60);
+    doc.line(48, y - 8, 564, y - 8);
+    y += 12;
+    write(
+      formatTimestampMs(Math.round(note.timestampSeconds * 1000)) +
+        '    ' +
+        (clean(note.author) || 'Reviewer'),
+      10,
+      true
+    );
+    write(clean(note.noteText) || 'No text');
+    const direction = note.aiTranslation;
+    if (clean(direction?.summary))
+      write('Direction    ' + clean(direction.summary), 11, true);
+    if (Array.isArray(direction?.actions))
+      for (const action of direction.actions)
+        write('- ' + clean(action), 11, false, 12);
+    y += 18;
+  }
+  if (annotations.length) {
+    space(56);
+    write('Drawing timestamps', 13, true);
+    for (const mark of sortAnnotations(annotations))
+      write(
+        formatTimestampMs(mark.timestampMs) +
+          '    ' +
+          clean(mark.annotationType)
+      );
+  }
+  const count = doc.getNumberOfPages();
+  for (let i = 1; i <= count; i++) {
+    doc.setPage(i).setFontSize(9).setFont('helvetica', 'normal');
+    doc.text('Duat Realm Studio', 48, 752);
+    doc.text(i + ' / ' + count, 564, 752, { align: 'right' });
+  }
+  const slug = title
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-
-  return `${slug || 'translate-report'}.pdf`;
-}
-
-export function downloadProjectReport({
-  annotations,
-  notes,
-  project,
-  shareUrl
-}) {
-  const doc = new jsPDF({
-    format: 'letter',
-    unit: 'pt'
-  });
-
-  const projectTitle = cleanText(project?.title, 'Untitled Review');
-  const reviewUrl = cleanText(shareUrl || project?.shareUrl, '');
-  const createdDate = new Date().toLocaleDateString('en-US', {
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric'
-  });
-
-  let y = PAGE_MARGIN_Y;
-
-  doc.setFillColor(7, 12, 24);
-  doc.setDrawColor(34, 211, 238);
-  doc.roundedRect(PAGE_MARGIN_X, y, CARD_WIDTH, 108, 18, 18, 'FD');
-  doc.setTextColor(103, 232, 249);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(11);
-  doc.text('TRANSLATE REPORT', PAGE_MARGIN_X + 18, y + 24);
-  doc.setTextColor(255, 255, 255);
-  doc.setFontSize(24);
-  doc.text(projectTitle, PAGE_MARGIN_X + 18, y + 52);
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  doc.setTextColor(148, 163, 184);
-  doc.text(`Generated ${createdDate}`, PAGE_MARGIN_X + 18, y + 72);
-  if (reviewUrl) {
-    doc.text(reviewUrl, PAGE_MARGIN_X + 18, y + 90, {
-      maxWidth: CARD_WIDTH - 36
-    });
-  }
-  y += 136;
-
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.setTextColor(226, 232, 240);
-  doc.text('Timestamped Notes', PAGE_MARGIN_X, y);
-  y += 18;
-
-  if (notes.length === 0) {
-    y = ensurePageSpace(doc, y, 56);
-    drawCard(doc, y, 56);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(11);
-    doc.setTextColor(148, 163, 184);
-    doc.text('No notes recorded yet.', PAGE_MARGIN_X + CARD_PADDING, y + 30);
-    y += 72;
-  } else {
-    notes.forEach((note) => {
-      const noteLines = doc.splitTextToSize(
-        cleanText(note.noteText, 'No note text'),
-        CARD_WIDTH - CARD_PADDING * 2
-      );
-      const summaryText = cleanText(note.aiTranslation?.summary, '');
-      const summaryLines = summaryText
-        ? doc.splitTextToSize(summaryText, CARD_WIDTH - CARD_PADDING * 2)
-        : [];
-      const actionLines = Array.isArray(note.aiTranslation?.actions)
-        ? note.aiTranslation.actions.map((action) =>
-            doc.splitTextToSize(
-              `• ${cleanText(action)}`,
-              CARD_WIDTH - CARD_PADDING * 2 - 8
-            )
-          )
-        : [];
-
-      const noteHeight =
-        44 +
-        noteLines.length * LINE_HEIGHT +
-        (summaryLines.length ? 26 + summaryLines.length * LINE_HEIGHT : 0) +
-        actionLines.reduce((height, lines) => height + lines.length * LINE_HEIGHT, 0) +
-        (actionLines.length ? 8 : 0);
-
-      y = ensurePageSpace(doc, y, noteHeight + 16);
-      drawCard(doc, y, noteHeight);
-
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      doc.setTextColor(103, 232, 249);
-      doc.text(
-        formatTimestampBadge(note.timestampSeconds),
-        PAGE_MARGIN_X + CARD_PADDING,
-        y + 22
-      );
-
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(11);
-      doc.setTextColor(226, 232, 240);
-      let cursorY = addWrappedText(
-        doc,
-        cleanText(note.noteText, 'No note text'),
-        PAGE_MARGIN_X + CARD_PADDING,
-        y + 42,
-        CARD_WIDTH - CARD_PADDING * 2
-      );
-
-      if (summaryLines.length) {
-        cursorY += 6;
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(10);
-        doc.setTextColor(251, 191, 36);
-        doc.text('AI Translation', PAGE_MARGIN_X + CARD_PADDING, cursorY);
-        cursorY += 14;
-
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(11);
-        doc.setTextColor(255, 255, 255);
-        cursorY = addWrappedText(
-          doc,
-          summaryText,
-          PAGE_MARGIN_X + CARD_PADDING,
-          cursorY,
-          CARD_WIDTH - CARD_PADDING * 2
-        );
-
-        if (actionLines.length) {
-          cursorY += 6;
-          doc.setTextColor(226, 232, 240);
-          actionLines.forEach((lines) => {
-            doc.text(lines, PAGE_MARGIN_X + CARD_PADDING + 8, cursorY);
-            cursorY += lines.length * LINE_HEIGHT;
-          });
-        }
-      }
-
-      y += noteHeight + 16;
-    });
-  }
-
-  y = ensurePageSpace(doc, y + 6, 44);
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(12);
-  doc.setTextColor(226, 232, 240);
-  doc.text('Annotation Timestamps', PAGE_MARGIN_X, y);
-  y += 18;
-
-  const annotationTimestamps = [...new Set(
-    annotations.map((annotation) => formatTimestampBadge(annotation.timestampMs / 1000))
-  )];
-
-  if (annotationTimestamps.length === 0) {
-    y = ensurePageSpace(doc, y, 56);
-    drawCard(doc, y, 56);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(11);
-    doc.setTextColor(148, 163, 184);
-    doc.text('No annotations recorded yet.', PAGE_MARGIN_X + CARD_PADDING, y + 30);
-  } else {
-    const timestampText = annotationTimestamps.join('   •   ');
-    const lines = doc.splitTextToSize(timestampText, CARD_WIDTH - CARD_PADDING * 2);
-    const cardHeight = 26 + lines.length * LINE_HEIGHT;
-
-    y = ensurePageSpace(doc, y, cardHeight + 16);
-    drawCard(doc, y, cardHeight);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(11);
-    doc.setTextColor(226, 232, 240);
-    doc.text(lines, PAGE_MARGIN_X + CARD_PADDING, y + 26);
-  }
-
-  doc.save(buildReportFilename(projectTitle));
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 100);
+  doc.save((slug || 'celstroke') + '-notes.pdf');
 }

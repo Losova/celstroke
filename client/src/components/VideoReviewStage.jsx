@@ -1,104 +1,237 @@
+import { useEffect, useState, useRef } from 'react';
 import { formatTimestampMs } from '../lib/time.js';
-
-const TOOL_OPTIONS = [
-  { id: 'none', label: 'View' },
-  { id: 'pen', label: 'Pen' },
-  { id: 'circle', label: 'Circle' },
-  { id: 'arrow', label: 'Arrow' }
-];
+import Icon from './Icon.jsx';
 
 export default function VideoReviewStage({
-  activeTool,
-  canvasContainerRef,
-  canvasRef,
-  currentTimestampMs,
-  isPaused,
-  onPause,
-  onPlay,
-  onResumePlayback,
-  onSeeked,
-  onToolSelect,
-  videoRef,
-  videoUrl
+  controller: c,
+  videoUrl,
+  notes,
+  annotations,
+  undo,
+  sample
 }) {
+  const { videoRef, activeTool, currentTimestampMs: ms, isPaused } = c;
+  const [duration, setDuration] = useState(0);
+  const [rate, setRate] = useState(1);
+  const [muted, setMuted] = useState(false);
+  const [error, setError] = useState('');
+  const stage = useRef(null);
+  function seek(time) {
+    videoRef.current.pause();
+    c.seekVideo(Math.max(0, Math.min(duration, time)));
+  }
+  function toggle() {
+    const video = videoRef.current;
+    if (!video.paused) return video.pause();
+    c.setActiveTool('none');
+    video.play().catch((e) => {
+      if (e.name !== 'AbortError')
+        setError('Playback failed. Try an H.264 MP4 or reopen the clip.');
+    });
+  }
+  function step(dir) {
+    seek(videoRef.current.currentTime + dir / 24);
+  }
+  useEffect(() => {
+    function keyboard(e) {
+      if (
+        e.ctrlKey ||
+        e.altKey ||
+        e.metaKey ||
+        e.target.closest('button,input,textarea,select,a,[contenteditable]')
+      )
+        return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        toggle();
+      }
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        step(e.key === 'ArrowLeft' ? -1 : 1);
+      }
+      if (e.key === 'Escape') c.setActiveTool('none');
+    }
+    window.addEventListener('keydown', keyboard);
+    return () => window.removeEventListener('keydown', keyboard);
+  });
+  const progress = duration ? (100 * ms) / (duration * 1000) : 0;
   return (
-    <div className="space-y-4">
-      {isPaused ? (
-        <div className="rounded-[1.5rem] border border-amber-300/20 bg-amber-300/[0.07] p-4">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p className="label text-amber-100">Annotation Tools</p>
-              <p className="mt-2 text-sm leading-7 text-stone-200">
-                Paused at{' '}
-                <span className="mono">{formatTimestampMs(currentTimestampMs)}</span>.
-                Pick a tool to draw on this frame group.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              {TOOL_OPTIONS.map((tool) => (
-                <button
-                  className={`rounded-full border px-4 py-2 text-sm font-medium transition ${
-                    activeTool === tool.id
-                      ? 'border-amber-200 bg-amber-100 text-stone-950'
-                      : 'border-stone-700 bg-black/25 text-stone-200 hover:border-amber-200/30 hover:bg-white/[0.04]'
-                  }`}
-                  key={tool.id}
-                  onClick={() => onToolSelect(tool.id)}
-                  type="button"
-                >
-                  {tool.label}
-                </button>
-              ))}
-              <button
-                className="rounded-full border border-cyan-200/30 bg-cyan-300/[0.12] px-4 py-2 text-sm font-medium text-cyan-50 transition hover:border-cyan-100/60 hover:bg-cyan-300/[0.18]"
-                onClick={onResumePlayback}
-                type="button"
-              >
-                Resume playback
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <div className="rounded-[1.5rem] border border-stone-700/70 bg-black/25 px-5 py-4">
-          <p className="label">Playback</p>
-          <p className="mt-2 text-sm leading-7 text-slate-300">
-            Annotations appear automatically as the playhead crosses their saved
-            timestamps. Pause anytime to add more notes.
-          </p>
-        </div>
-      )}
-
-      <div
-        className="relative aspect-video overflow-hidden rounded-[1.5rem] border border-stone-700/80 bg-black shadow-[inset_0_0_0_1px_rgba(255,255,255,0.03)]"
-        ref={canvasContainerRef}
-      >
+    <section className="stage" ref={stage} aria-label="Video review">
+      <div className="screen" ref={c.canvasContainerRef}>
         <video
-          className="absolute inset-0 h-full w-full bg-black object-contain"
-          controls
-          onLoadedMetadata={onSeeked}
-          onPause={onPause}
-          onPlay={onPlay}
-          onSeeked={onSeeked}
-          playsInline
-          preload="metadata"
+          poster={sample ? import.meta.env.BASE_URL + "last-car.jpg" : undefined}
           ref={videoRef}
           src={videoUrl}
+          playsInline
+          preload="auto"
+          onClick={toggle}
+          aria-label="Review clip"
+          onLoadedMetadata={(e) => {
+            setDuration(e.target.duration);
+            if (sample) e.target.currentTime = 3;
+            c.syncTimeFromVideo();
+          }}
+          onError={() =>
+            setError(
+              'This clip could not be loaded. Check the link or try an H.264 MP4.'
+            )
+          }
+          onPause={() => {
+            c.setIsPaused(true);
+            c.syncTimeFromVideo();
+          }}
+          onPlay={() => {
+            setError('');
+            c.setIsPaused(false);
+            c.setActiveTool('none');
+          }}
+          onSeeked={() => c.syncTimeFromVideo()}
         />
-
         <div
-          className={`absolute inset-0 z-10 ${
-            isPaused && activeTool !== 'none' ? 'pointer-events-auto' : 'pointer-events-none'
-          }`}
+          className="overlay"
+          style={{
+            pointerEvents: isPaused && activeTool !== 'none' ? 'auto' : 'none'
+          }}
         >
-          <canvas ref={canvasRef} />
+          <canvas ref={c.canvasRef} />
         </div>
-
-        <div className="pointer-events-none absolute left-4 top-4 z-20 rounded-full border border-stone-700 bg-black/55 px-4 py-2 text-xs uppercase tracking-[0.24em] text-stone-200 backdrop-blur">
-          {isPaused ? 'Paused / annotate' : 'Playing / review'}
+        {error && (
+          <p className="videoError" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <div className="transport">
+        <div className="track" style={{ '--progress': progress + '%' }}>
+          <input
+            aria-label="Seek through video"
+            type="range"
+            min="0"
+            max={duration || 1}
+            step=".001"
+            value={Math.min(ms / 1000, duration)}
+            onChange={(e) => seek(+e.target.value)}
+          />
+          {duration > 0 &&
+            [...notes, ...annotations].map((item) => {
+              const time = item.timestampSeconds ?? item.timestampMs / 1000;
+              return (
+                <button
+                  key={item.id}
+                  className={item.payload ? 'pin drawing' : 'pin'}
+                  title={
+                    formatTimestampMs(time * 1000) +
+                    ' · ' +
+                    (item.noteText || item.annotationType)
+                  }
+                  aria-label={'Go to ' + formatTimestampMs(time * 1000)}
+                  style={{ left: Math.min(100, (time / duration) * 100) + '%' }}
+                  onClick={() => seek(time)}
+                />
+              );
+            })}
+        </div>
+        <div className="controls">
+          <button
+            title="Back 1/24 second (←)"
+            aria-label="Step back"
+            onClick={() => step(-1)}
+          >
+            <Icon name="prev" />
+          </button>
+          <button
+            className="play"
+            aria-label={isPaused ? 'Play' : 'Pause'}
+            title="Play or pause (Space)"
+            onClick={toggle}
+          >
+            <Icon name={isPaused ? 'play' : 'pause'} size={20} />
+          </button>
+          <button
+            title="Forward 1/24 second (→)"
+            aria-label="Step forward"
+            onClick={() => step(1)}
+          >
+            <Icon name="next" />
+          </button>
+          <span className="counter">
+            {formatTimestampMs(ms)}{' '}
+            <i>/ {formatTimestampMs(duration * 1000)}</i>
+          </span>
+          <select
+            aria-label="Playback speed"
+            value={rate}
+            onChange={(e) => {
+              setRate(+e.target.value);
+              videoRef.current.playbackRate = +e.target.value;
+            }}
+          >
+            {[0.25, 0.5, 0.75, 1, 1.5, 2].map((n) => (
+              <option value={n} key={n}>
+                {n}×
+              </option>
+            ))}
+          </select>
+          {!sample && (
+            <button
+              aria-label={muted ? 'Unmute' : 'Mute'}
+              onClick={() => {
+                videoRef.current.muted = !muted;
+                setMuted(!muted);
+              }}
+            >
+              <Icon name={muted ? 'mute' : 'sound'} />
+            </button>
+          )}
+          <button
+            aria-label="Full screen"
+            onClick={() =>
+              document.fullscreenElement
+                ? document.exitFullscreen()
+                : (stage.current.requestFullscreen?.() ??
+                  videoRef.current.webkitEnterFullscreen?.())
+            }
+          >
+            <Icon name="expand" />
+          </button>
         </div>
       </div>
-    </div>
+      <div className="tools">
+        {[
+          ['none', 'View'],
+          ['pen', 'Pen'],
+          ['circle', 'Circle'],
+          ['arrow', 'Arrow']
+        ].map(([key, text]) => (
+          <button
+            key={key}
+            aria-pressed={activeTool === key}
+            onClick={() => {
+              videoRef.current.pause();
+              c.setActiveTool(activeTool === key ? 'none' : key);
+            }}
+          >
+            <Icon name={key} />
+            {text}
+          </button>
+        ))}
+        {undo && (
+          <button
+            title="Undo your last drawing"
+            aria-label="Undo last drawing"
+            onClick={undo}
+          >
+            <Icon name="undo" />
+          </button>
+        )}
+        <small>
+          {activeTool === 'none'
+            ? 'Select a tool to draw'
+            : activeTool === 'circle'
+              ? 'Drag from the center'
+              : 'Drag on the frame'}
+        </small>
+      </div>
+    </section>
   );
 }

@@ -1,5 +1,13 @@
 # Celstroke
 
+[Try the interactive demo](https://losova.github.io/celstroke/) · [Duat Realm Studio](https://www.duatrealmstudio.com/)
+
+[![Celstroke review of a gondola shot with frame notes](docs/Celstroke.jpg)](https://losova.github.io/celstroke/)
+
+Play *Last car home*, select a note to jump to a frame, or open an MP4 from your device. The sample keeps edits in the current tab. Export a PDF before leaving. Press Space to play or pause and use the arrow keys to step in 1/24 second increments.
+
+The Pages workflow runs `npm run build:portfolio` for a static demo under `/celstroke/`. It needs no server keys. Run the standard build for desktop and shared reviews.
+
 Celstroke is a React + Express review app for animation teams. Animators can upload an MP4, get a shareable review link, collect timestamped notes and frame annotations, translate vague feedback into actionable creative direction, and export a clean PDF report.
 
 ## Portfolio evaluation

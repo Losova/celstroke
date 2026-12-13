@@ -1,7 +1,7 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useMemo, useEffect, useEffectEvent, useRef, useState } from 'react';
 import * as fabric from 'fabric';
 
-const DRAW_COLOR = '#67e8f9';
+const DRAW_COLOR = '#cfff72';
 const DRAW_STROKE_WIDTH = 4;
 const MIN_CIRCLE_RADIUS = 12;
 const MIN_ARROW_LENGTH = 18;
@@ -51,7 +51,10 @@ function scaleAnnotationPayload(
 }
 
 function buildArrowPathData(startPoint, endPoint) {
-  const angle = Math.atan2(endPoint.y - startPoint.y, endPoint.x - startPoint.x);
+  const angle = Math.atan2(
+    endPoint.y - startPoint.y,
+    endPoint.x - startPoint.x
+  );
   const headLength = 20;
   const headSpread = Math.PI / 7;
   const leftHead = {
@@ -123,29 +126,35 @@ export function useAnnotationCanvas({
   const [canvasSize, setCanvasSize] = useState({ width: 0, height: 0 });
   const [canvasError, setCanvasError] = useState('');
 
-  const annotationsAtCurrentTimestamp = annotations.filter(
-    (annotation) => annotation.timestampBucket === currentBucket
+  const annotationsAtCurrentTimestamp = useMemo(
+    () =>
+      annotations.filter(
+        (annotation) => annotation.timestampBucket === currentBucket
+      ),
+    [annotations, currentBucket]
   );
 
-  const persistAnnotation = useEffectEvent(async (object, annotationType, canvas) => {
-    const timestampMs = Math.max(
-      0,
-      Math.round((videoRef.current?.currentTime ?? 0) * 1000)
-    );
+  const persistAnnotation = useEffectEvent(
+    async (object, annotationType, canvas) => {
+      const timestampMs = Math.max(
+        0,
+        Math.round((videoRef.current?.currentTime ?? 0) * 1000)
+      );
 
-    try {
-      await onPersistAnnotation({
-        annotationType,
-        canvasHeight: Math.round(canvas.getHeight()),
-        canvasWidth: Math.round(canvas.getWidth()),
-        payload: serializeAnnotationObject(object),
-        timestampMs
-      });
-    } catch {
-      canvas.remove(object);
-      canvas.requestRenderAll();
+      try {
+        await onPersistAnnotation({
+          annotationType,
+          canvasHeight: Math.round(canvas.getHeight()),
+          canvasWidth: Math.round(canvas.getWidth()),
+          payload: serializeAnnotationObject(object),
+          timestampMs
+        });
+      } catch {
+        canvas.remove(object);
+        canvas.requestRenderAll();
+      }
     }
-  });
+  );
 
   const syncTimeFromVideo = useEffectEvent(() => {
     const nextTimestampMs = Math.max(
@@ -279,7 +288,9 @@ export function useAnnotationCanvas({
       })
       .catch(() => {
         if (!cancelled) {
-          setCanvasError('Unable to render the saved annotations on this frame.');
+          setCanvasError(
+            'Unable to render the saved annotations on this frame.'
+          );
         }
       });
 
@@ -398,7 +409,10 @@ export function useAnnotationCanvas({
         return;
       }
 
-      if (activeTool === 'circle' && (draftObject.radius ?? 0) < MIN_CIRCLE_RADIUS) {
+      if (
+        activeTool === 'circle' &&
+        (draftObject.radius ?? 0) < MIN_CIRCLE_RADIUS
+      ) {
         canvas.remove(draftObject);
         canvas.requestRenderAll();
         resetDraft();
