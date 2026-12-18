@@ -23,6 +23,21 @@ const app = createApp();
 const api = request(app);
 const header = Buffer.from('000000186674797069736F6D0000000069736F6D61766331', 'hex');
 
+test('health probes stay available without consuming or bypassing the API quota', async () => {
+  const client = request(createApp());
+  const first = await client.get('/api/config').expect(200);
+  const remaining = Number(first.headers['ratelimit-remaining']);
+  assert.ok(remaining > 0 && remaining <= 200);
+  await client.get('/healthz').expect('Cache-Control', /no-store/).expect(200, 'ok');
+  await client.head('/healthz').expect(200);
+  for (let i = 0; i < remaining; i++) {
+    await client.get('/api/config').expect(200);
+  }
+  await client.get('/api/config').expect(429);
+  await client.get('/healthz').expect(200, 'ok');
+  await client.get('/api/config').expect(429);
+});
+
 async function upload() {
   const result = await api.post('/api/uploads').set('X-Upload-Terms', '2026-12-13').set('Origin', origin)
     .field('clientEmail', 'test@example.org')

@@ -307,6 +307,9 @@ export function createApp({
     }
   );
 
+  // Frequent infrastructure probes must not consume the shared API quota.
+  app.get('/healthz', (_request, response) => response.status(200).type('text').send('ok'));
+
   app.use(express.json({ limit: '64kb' }));
   async function loadReview(shareId) {
     const project = await services.getProjectByShareId(shareId);
