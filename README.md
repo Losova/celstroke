@@ -1,12 +1,20 @@
 # Celstroke
 
+[Reviewing a cut](#reviewing-a-cut) · [Troubleshooting](#troubleshooting) · [Development](#development) · [Deployment](#deployment)
+
 [Try the interactive demo](https://losova.github.io/celstroke/) · [Duat Realm Studio](https://www.duatrealmstudio.com/)
 
 [![Celstroke review of a gondola shot with frame notes](docs/Celstroke.jpg)](https://losova.github.io/celstroke/)
 
 Play *Last car home*, select a note to jump to a frame, or open an MP4 from your device. The sample keeps edits in the current tab. Export a PDF before leaving. Press Space to play or pause and use the arrow keys to step at the selected rate.
 
-The Pages workflow runs `npm run build:portfolio` for a static demo under `/celstroke/`. It needs no server keys. Run the standard build for desktop and shared reviews.
+For offline use, [download the school player](#school-macs). For feedback from other people, open a studio hosted instance, enter the studio upload password and upload an MP4 you have permission to share. Save the owner link privately before closing the tab. Send reviewers only the guest link. Anyone with that link can access the review.
+
+## Troubleshooting
+
+- **No upload option**. The public demo and offline player work locally. A shared review needs a configured server.
+- **Upload refused**. Check the studio password, MP4 format and 500 MiB limit. If a clip loads but will not play, try an H.264 MP4.
+- **Review will not play**. Reopen the review link to request fresh playback access. Send the owner the error message without forwarding private URLs.
 
 Celstroke is a React + Express review app for animation teams. Animators can upload an MP4, get a shareable review link, collect timestamped notes and frame annotations, translate vague feedback into actionable creative direction, and export a clean PDF report.
 
@@ -47,23 +55,13 @@ Teachers and students may use the official demo and desktop builds for classroom
 
 ## Environment For Hosted Mode
 
-The desktop download does not require environment variables. For the hosted
-web app or production cloud mode, copy `.env.example` to `.env` and fill in:
+Desktop and Pages builds need no service credentials. For shared reviews, configure these values in the server secret manager.
 
-- `SUPABASE_URL`
-- `SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_SECRET_KEY`
-- `OPENAI_API_KEY`
-- `APP_BASE_URL`
-- `CELSTROKE_UPLOAD_PASSWORD`
-- `MONTHLY_PRICE_USD`
-- `STRIPE_SECRET_KEY`
-- `STRIPE_PRICE_ID`
-- `STRIPE_WEBHOOK_SECRET`
+- Set `STORAGE_MODE=supabase` and `APP_BASE_URL` to the exact public HTTPS origin.
+- Supply `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` from the same project.
+- Generate a separate random ASCII `CELSTROKE_UPLOAD_PASSWORD` of at least 16 characters. Give it only to trusted uploaders. Without it hosted uploads stay closed.
 
-OpenAI calls are server-side only. Do not expose an OpenAI key with a `VITE_` prefix.
-
-Use Node 24. For hosted deployments, set `STORAGE_MODE=supabase`, set `APP_BASE_URL` to the exact HTTPS origin, and set `CELSTROKE_UPLOAD_PASSWORD` to an independent random ASCII password of at least 16 characters. Store it in the server secret manager and share it only with trusted uploaders. Never use a provider key as this password. Uploads remain closed without it. Local loopback mode needs no password.
+Leave `OPENAI_API_KEY` unset for local fallback. Only enable remote translation with permission to send review text to the provider. Keep secrets out of Git, logs, screenshots and `VITE_` variables. Stripe settings are optional for local test checkout only.
 
 New video buckets are private. Before deploying over an existing installation, confirm that playback works through the signing route, then make the existing `translate-videos` bucket private and review its access policies. The code does not change existing bucket permissions. Old direct public URLs may remain accessible until storage and cache settings are addressed. Review links are bearer links. A guest decision does not verify identity. Save owner links securely. They are no longer recovered from browser storage.
 
@@ -84,22 +82,22 @@ client portal metadata fields in production.
 
 ## Development
 
-Use Node 24 and install dependencies:
+Use Git, Node 24 and npm. Run these commands in a terminal.
 
 ```bash
-npm ci
+git clone https://github.com/Losova/celstroke.git
+cd celstroke
+npm ci --include=dev
 ```
 
-For Vite development set `APP_BASE_URL=http://localhost:5173` so generated review links use the development frontend. For a standalone local build use `http://localhost:3001`.
+For local reviews, put the following in a private `.env` at the repository root before starting the development server. Restart after changes.
 
-Start the app:
-
-```bash
-npm run dev
+```dotenv
+STORAGE_MODE=local
+APP_BASE_URL=http://localhost:5173
 ```
 
-- Client: `http://localhost:5173`
-- API: `http://localhost:3001`
+Run `npm run dev`. Open http://localhost:5173 with the API running on port 3001. Stop both with Ctrl+C. To test the standalone server, change `APP_BASE_URL` to `http://localhost:3001`, run `npm run build` then `npm start` and open that address. Keep local storage mode on loopback.
 
 ## Features
 
@@ -162,40 +160,13 @@ workflow is in `.github/workflows/desktop-build.yml`, and completed desktop
 downloads appear under the workflow run's artifacts. For Windows, download
 `celstroke-windows`, extract it, and run `Celstroke.exe`.
 
-## Render Demo Deployment
+## Deployment
 
-This repo includes `render.yaml` for deploying the whole app as one Render Web
-Service on the free plan. The build step creates the React app in `client/dist`,
-then the Express server serves that frontend and the API from the same URL.
+**Public demo.** The [Pages workflow](.github/workflows/portfolio.yml) runs `npm ci --ignore-scripts`, `npm run build:portfolio` and `npm run build:school` in order. It zips `release/Celstroke School` as `client/dist/Celstroke-School.zip` and moves the folder to `client/dist/school` before publishing `client/dist`. Test both links below and open the extracted ZIP offline.
 
-1. Push this repo to GitHub.
-2. In Render, choose **New +** -> **Blueprint**.
-3. Connect the GitHub repo and let Render detect `render.yaml`.
-4. Fill in the required environment variables when Render asks:
+**Shared reviews.** Complete the hosted environment and SQL steps above. Use [Railway](railway.json) or the [Render blueprint](render.yaml) with Node 24, `NODE_ENV=production` and `HOST=0.0.0.0`. Install with `npm ci --include=dev`, build with `npm run build` and launch with `npm run start`. On Render, select **New + → Blueprint**, connect the repository and review the environment prompts before deploying. On Railway, connect the repository and configure service variables before deployment. README changes alone are outside the Railway watch paths. Check `/api/config` for the expected storage mode and translation settings.
 
-- `SUPABASE_URL`
-- `SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_SECRET_KEY`
-- `OPENAI_API_KEY`
-- `APP_BASE_URL`
-- `CELSTROKE_UPLOAD_PASSWORD`
-
-Set `APP_BASE_URL` to the final Render URL, for example:
-
-```bash
-https://your-service.onrender.com
-```
-
-Render settings if you create the service manually instead of using Blueprint:
-
-```bash
-Build Command: npm ci --include=dev && npm run build
-Start Command: npm run start
-Health Check Path: /api/config
-```
-
-Render free web services are good for demos, but they can have free-tier
-limitations such as slower cold starts.
+Before inviting reviewers, upload a disposable clip. Open the guest link in a separate browser profile, play the private video and add a note. Confirm the owner can see it, check that the direct public storage URL cannot play it, then remove the test project. Follow the [security checklist](SECURITY.md).
 
 ## School Macs
 
