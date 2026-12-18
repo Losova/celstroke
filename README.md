@@ -2,9 +2,9 @@
 
 [Reviewing a cut](#reviewing-a-cut) · [Troubleshooting](#troubleshooting) · [Development](#development) · [Deployment](#deployment)
 
-[Try the interactive demo](https://losova.github.io/celstroke/) · [Duat Realm Studio](https://www.duatrealmstudio.com/)
+[Try the interactive demo](https://celstroke.onrender.com/) · [Duat Realm Studio](https://www.duatrealmstudio.com/)
 
-[![Celstroke review of a gondola shot with frame notes](docs/Celstroke.jpg)](https://losova.github.io/celstroke/)
+[![Celstroke review of a gondola shot with frame notes](docs/Celstroke.jpg)](https://celstroke.onrender.com/)
 
 Play *Last car home*, select a note to jump to a frame, or open an MP4 from your device. The sample keeps edits in the current tab. Export a PDF before leaving. Press Space to play or pause and use the arrow keys to step at the selected rate.
 
@@ -162,7 +162,9 @@ downloads appear under the workflow run's artifacts. For Windows, download
 
 ## Deployment
 
-**Public demo.** The [Pages workflow](.github/workflows/portfolio.yml) runs `npm ci --ignore-scripts`, `npm run build:portfolio` and `npm run build:school` in order. It zips `release/Celstroke School` as `client/dist/Celstroke-School.zip` and moves the folder to `client/dist/school` before publishing `client/dist`. Test both links below and open the extracted ZIP offline.
+**Public demo.** Render publishes the sample player from `client/dist` using `CELSTROKE_ROOT_DEMO=true npm run build:portfolio`. It needs no server keys. Keep the separate review service running for existing private review links.
+
+**Classroom and offline downloads.** The [Pages workflow](.github/workflows/portfolio.yml) runs `npm ci --ignore-scripts`, `npm run build:portfolio` and `npm run build:school` in order. It zips `release/Celstroke School` as `client/dist/Celstroke-School.zip` and moves the folder to `client/dist/school` before publishing `client/dist`. Test both links below and open the extracted ZIP offline.
 
 **Shared reviews.** Complete the hosted environment and SQL steps above. Use [Railway](railway.json) or the [Render blueprint](render.yaml) with Node 24, `NODE_ENV=production` and `HOST=0.0.0.0`. Install with `npm ci --include=dev`, build with `npm run build` and launch with `npm run start`. On Render, select **New + → Blueprint**, connect the repository and review the environment prompts before deploying. On Railway, connect the repository and configure service variables before deployment. README changes alone are outside the Railway watch paths. Use `/healthz` for automated liveness probes. It returns `200 ok` without contacting external services or consuming the API quota. Check `/api/config` manually for the expected storage mode and translation settings.
 
