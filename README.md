@@ -196,3 +196,13 @@ Health Check Path: /api/config
 
 Render free web services are good for demos, but they can have free-tier
 limitations such as slower cold starts.
+
+## School Macs
+
+[Open Classroom](https://losova.github.io/celstroke/school/) · [Download the offline ZIP](https://losova.github.io/celstroke/Celstroke-School.zip)
+
+Run `npm run build:school` after installing dependencies. Distribute the entire
+`release/Celstroke School` folder as a ZIP. Extract and open index.html locally
+in Chrome or Edge. See [lab instructions](docs/School%20Macs.txt) for the student
+account check. This offline build opens in Classroom mode and uses the sample
+player without a server. Keep the assets together.

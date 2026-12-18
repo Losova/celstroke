@@ -58,7 +58,7 @@ export default function Preview({ canUpload }) {
   const [error, setError] = useState('');
   const picker = useRef(null);
   const title = file?.name || 'Last car home';
-  const [classroom, setClassroom] = useState(false);
+  const [classroom, setClassroom] = useState(import.meta.env.VITE_SCHOOL === 'true');
   const [alias, setAlias] = useState('');
   const [brief, setBrief] = useState('');
   const [card, setCard] = useState(blankCard);

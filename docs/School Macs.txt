@@ -1,0 +1,21 @@
+Celstroke  /  School Macs
+
+Extract the ZIP to an approved local folder. Keep the files together.
+Open index.html in Chrome or Edge. No installer, account or server is needed.
+
+Try the sample with Space and the arrow keys. Choose Open MP4 for your own
+authorized H.264 clip. Add a note and try the Rubric tab. Use a nickname.
+Use Exchange notes → Save notes file to keep feedback. To continue later,
+open the same clip and import the JSON. Save the original MP4 separately.
+Export PDF for reading. Drawings are temporary. Neither export saves the
+drawings. Save before changing clips, refreshing, closing or signing out.
+
+On a shared Mac, move exports to approved personal storage and remove your
+local copies according to school policy. Avoid sensitive material.
+
+For lab staff
+Test with a student login. Confirm local HTML, scripts, video playback,
+file selection and JSON and PDF downloads are allowed. Try importing a
+saved notes file after a reload. If local files are blocked, ask school IT
+to host this whole folder on an approved internal website.
+This edition has no cloud uploads, live review links or AI services.

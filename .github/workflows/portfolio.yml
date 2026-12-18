@@ -20,6 +20,11 @@ jobs:
           node-version: 24
       - run: npm ci --ignore-scripts
       - run: npm run build:portfolio
+      - name: Include the school player and offline download
+        run: |
+          npm run build:school
+          (cd release && zip -qr ../client/dist/Celstroke-School.zip "Celstroke School")
+          mv "release/Celstroke School" client/dist/school
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9
         with:
           path: client/dist
