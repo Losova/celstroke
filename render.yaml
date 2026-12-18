@@ -26,3 +26,22 @@ services:
         sync: false
       - key: MONTHLY_PRICE_USD
         value: "18"
+
+  # A public sample player with no access to the review server's secrets.
+  - type: web
+    name: celstroke
+    runtime: static
+    buildCommand: npm ci --ignore-scripts --include=dev && CELSTROKE_ROOT_DEMO=true npm run build:portfolio
+    staticPublishPath: ./client/dist
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: SKIP_INSTALL_DEPS
+        value: "true"
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer
